@@ -88,9 +88,8 @@ Guarde o resultado (Node, Git) para o fecho (etapa 9). Se a pessoa perguntar o q
 ofereça `git-e-github.md` (seções "Por que usar o Git", "Sem Git: o que funciona e o que não" e "Instalar o Git: o Claude faz com a sua autorização").
 
 **Por que vale a pena** (duas ou três frases, do jeito de empresa): o Git é o livro de registro do escritório. Ele guarda cada versão de
-cada arquivo, e por isso dá para voltar atrás; permitirá uma cópia de segurança online (o GitHub) e trabalhar em dois computadores, quando o envio chegar; deixa o
-app dar a cada tarefa uma cópia da pasta só para ela, sem uma atropelar a outra; e, quando o envio chegar, confere
-segredos antes de qualquer cópia sair da máquina. Só voltam as versões que foram registradas. Evite dizer "executor", "cartão de tarefa" e "repositório" a quem disse `nunca usei Git`. `iniciante`: use a analogia do histórico de versões de um documento.
+cada arquivo, e por isso dá para voltar atrás; permite uma cópia de segurança online (o GitHub) e trabalhar em dois computadores (o plugin ainda não faz esse
+envio); e deixa o app dar a cada tarefa uma cópia da pasta só para ela, sem uma atropelar a outra. Só voltam as versões que foram registradas. Evite dizer "executor", "cartão de tarefa" e "repositório" a quem disse `nunca usei Git`. `iniciante`: use a analogia do histórico de versões de um documento.
 
 **O que muda sem Git** (lista fechada; **nada disso impede começar hoje**): funciona a sede inteira (cargos, ordens de serviço, fila,
 relatórios, rigor e a InToca Sala) e os projetos como pastas comuns. **Não** funciona: (1) voltar atrás por versão (só a lixeira do
@@ -99,8 +98,8 @@ dois pedidos ao mesmo tempo no mesmo projeto podem sobrescrever um ao outro); (4
 conferência de segredos antes do envio (só existe com envio).
 
 **Conta no GitHub, só se a pessoa perguntar ou disser que quer o cofre online:** `https://github.com/signup`, conta gratuita, guarde o e-mail de
-recuperação, repositórios privados por padrão; você nunca cria a conta nem digita senha ou código, e a conta só passa a ser usada quando o envio
-for ligado (versão seguinte). Ela não é pré-requisito de nada do que o InToca faz hoje.
+recuperação, repositórios privados por padrão; você nunca cria a conta nem digita senha ou código, e o plugin ainda não usa a conta (ele não faz o
+envio ao GitHub). Ela não é pré-requisito de nada do que o InToca faz hoje.
 
 ## 3. As perguntas, nesta ordem
 
@@ -145,19 +144,21 @@ explicação curta e o padrão sugerido; aceite "pode ser o padrão".
 5. **Padrão de nome dos chats.** Sugira `Gerente · {projeto}` e mostre os outros: `Diretoria`, `Secretaria`,
    `Plantão · {funcao} · {projeto}`, `Executor · {id} {tema}`. Só existem esses quatro marcadores; até 60
    caracteres. O plugin reconhece o cargo pelo título.
-6. **Rigor das permissões.** Quanto o porteiro do plugin pergunta antes de deixar o Claude agir. `cauteloso`: o
+6. **Rigor das permissões.** Quanto o porteiro do plugin pergunta antes de deixar a IA agir. `cauteloso`: o
    porteiro pede licença antes de editar código e de rodar comandos que alteram coisas (ler, consultar e anotar no
    quadro da governança passam); serve a quem quer aprovar cada mudança. `equilibrado` (recomendado): o porteiro conhece a rotina (editar na
-   pasta do próprio projeto, comandos de rotina do Git, testes) e pergunta o resto. `autônomo` (o porteiro só
-   chamaria para o que é produção) **chega numa versão seguinte**: mostre, mas não ofereça como escolha. Em
-   todos, arquivo de segredo e comando proibido continuam bloqueados, e produção continua perguntando. Não diga
+   pasta do próprio projeto, comandos de rotina do Git, testes) e pergunta o resto. O porteiro não libera o envio
+   ao servidor (push): quem decide é o app, conforme o modo e as regras de permissão, e ele pode perguntar. Só existem esses dois níveis: não anuncie outro. Em
+   todos, arquivo de segredo e comando proibido continuam bloqueados, e produção continua perguntando (o arquivo de
+   permissões dos dois níveis, quando gravado a partir da 1.12.0, pergunta também antes do envio ao servidor escrito
+   direto; numa pasta que já tinha o arquivo, o `/intoca:rigor` mostra o que falta). Não diga
    que o nível "impede" algo: quem segura é o bloqueio do plugin, não o texto. Mais detalhes, só se a pessoa
    pedir: `${CLAUDE_PLUGIN_ROOT}/docs/permissoes.md`.
 7. **Consultor.** "Quer o consultor ativo nos chats, ou prefere chamá-lo quando quiser?" `ativo` (recomendado a quem é
    `iniciante`) ou `sob_demanda` (recomendado aos outros). Explique em duas frases: o consultor observa o que a pessoa faz e dá, de vez
-   em quando, uma dica curta no nível dela (no máximo uma por conversa, cada uma uma vez só); no modo `sob_demanda` ele só fala
-   quando ela chama `/intoca:consultor`. O **Vigia**, a parte de segurança, fica sempre ligado: avisa quando uma senha aparece no
-   chat. Sem resposta clara, fica `sob_demanda` (o padrão, que nunca surpreende). Texto de apoio, só se a pessoa pedir:
+   em quando, uma dica curta no nível dela (no máximo uma por conversa, cada uma uma vez só, salvo a do Conferente, que vem à parte); no modo `sob_demanda` ele só fala
+   quando ela chama `/intoca:consultor` (a exceção é a dica do Conferente, uma vez por conversa, quando ela cola um link e pede opinião). O **Vigia**, a parte de segurança, fica sempre ligado: avisa quando uma senha aparece no
+   chat. Sem resposta clara, fica `sob_demanda` (o padrão, que quase não surpreende). Texto de apoio, só se a pessoa pedir:
    `${CLAUDE_PLUGIN_ROOT}/docs/consultor-e-vigia.md`.
 8. **Primeiro projeto.** Quem respondeu "não" em A: um projeto novo, como abaixo. Quem respondeu "sim": cada
    pasta que já existe passa pela etapa 3b, **uma por vez** (só as que a pessoa quiser registrar agora; as outras
@@ -376,8 +377,8 @@ Não prometa que o plugin impede tudo: ele nega o que reconhece (ler ou gravar o
 
 Por perfil, explique o essencial de `git-e-github.md` (o que são, por que usar o Git, o que muda sem ele, como o Git é instalado, o que vai e
 o que não vai, privado por padrão, dois computadores, recuperar a conta, trocar o login do Claude, retomar o cargo). A comparação com e
-sem Git já foi dita na etapa 2b: aqui, só retome se a pessoa pedir. Diga que **o envio ao GitHub
-chega numa versão seguinte, junto com a conferência de segredos**. **Não** instrua nem rode comando de Git ou do
+sem Git já foi dita na etapa 2b: aqui, só retome se a pessoa pedir. Diga que **o plugin ainda não faz o envio ao GitHub
+nem a conferência automática de segredos**, sem prometer data nem versão. **Não** instrua nem rode comando de Git ou do
 GitHub CLI (iniciar repositório, fechar versão, enviar, entrar na conta, criar repositório). **Nunca** crie conta
 nem digite senha, código ou chave: isso é da pessoa, e abrir a conta no GitHub também (você só mostra o texto). **Instalar o programa Git
 não é comando de Git**: você o instala com o "sim" da pessoa, como na etapa 2b.

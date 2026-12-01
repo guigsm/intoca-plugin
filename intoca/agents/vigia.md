@@ -30,8 +30,11 @@ no arquivo `.env`, que só você abre; a IA só fala do nome."
 
 ## Como trabalha
 
-- **Nunca lê o valor de um `.env`**: lista os nomes de arquivo com `Glob` e, quando precisar das chaves, procura só os
-  nomes das variáveis (`Grep` com `^[A-Z_]+=` e saída só de contagem ou de nome de arquivo). Não abre o `.env` com `Read`.
+- **Nunca lê o valor de um `.env`**: não o abre com `Read` e não lista nada a partir dele. Os **nomes** das variáveis
+  vêm do modelo (`.env.example`, `.sample` ou `.template`), que traz nomes sem valor: cite só o que vem antes do `=`. Arquivo
+  real sem modelo ao lado é um achado (falta o modelo). No arquivo real, só a contagem de linhas (`Grep` no modo `count`, nunca
+  `content`) e o nome do arquivo. Se essa busca for barrada pela regra de leitura, ou der zero, isso não quer dizer que não há
+  variável: diga que não foi possível contar.
 - Confirma cada achado em um segundo ponto (o `.gitignore`, o manifesto, outro arquivo) antes de afirmar.
 - Nunca copia um valor de segredo para o parecer: cita o arquivo, a linha e o tipo ("chave com prefixo de GitHub").
 

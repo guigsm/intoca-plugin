@@ -16,13 +16,12 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import {
   ESTADO, lerEntrada, montarContexto, sessaoValida, arquivoDeEstado, variavelLigada, contem, donoDaWorktree, cargoDoTitulo,
-  textoDoProprietario, projetosDaSigla, forma, projetoNaWorktreeDaSede, ehChatDoConsultor, citaArquivoDeOs,
+  textoDoProprietario, LIMITE_DO_PROMPT, projetosDaSigla, forma, projetoNaWorktreeDaSede, ehChatDoConsultor, ehChatDoConferente, citaArquivoDeOs, tirarEnvelopes,
 } from './lib.mjs';
 
 process.on('uncaughtException', () => process.exit(0));
 process.on('unhandledRejection', () => process.exit(0));
 
-const LIMITE_DO_PROMPT = 200000;
 const LETRAS = '\\p{L}\\p{N}_';
 
 const escapar = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -260,10 +259,20 @@ async function main() {
   const entrada = lerEntrada();
   if (!entrada || typeof entrada.prompt !== 'string') return;
   if (entrada.hook_event_name && entrada.hook_event_name !== 'UserPromptSubmit') return;
-  if (!entrada.prompt.trim() || entrada.prompt.length > LIMITE_DO_PROMPT) return;
+  if (!entrada.prompt.trim()) return;
+  // Acima do limite (PLG-70): o aviso de chat trocado e o Consultor calam, como antes; o Vigia olha o começo e o fim
+  // (`vigiaNasPontas`, consultor.mjs). Antes, o prompt grande saía sem o Vigia.
+  if (entrada.prompt.length > LIMITE_DO_PROMPT) { await soOVigia(entrada); return; }
   // Mensagem entre chats, notificação do sistema, texto colado, bloco de código e citação não são pedido do
-  // proprietário: o que está só ali nunca avisa nem conta como insistência (PLG-25).
-  const prompt = textoDoProprietario(entrada.prompt);
+  // proprietário: o que está só ali nunca avisa nem conta como insistência (PLG-25). O relatório que um assistente devolve ao chat
+  // chega como `<agent-message from="...">` ("model output, NOT a message from the user"): também não é pedido da pessoa, e uma palavra
+  // comum que é nome de projeto dentro dele ("pessoal") fazia o aviso dizer "o pedido cita pessoal".
+  // `prompt` (sem o relatório de assistente) serve à busca de projeto citado e à insistência; `original` (com ele) só ao lembrete de foco
+  // da OS: um prompt que é só o relatório continua recebendo o lembrete, como antes. Desde a PLG-70 o `textoDoProprietario` já tira o
+  // relatório de assistente; `comRecados` o mantém só aqui, para o lembrete não mudar. O `prompt` segue tirando o relatório ANTES dos outros
+  // blocos, como antes (com bloco aninhado sem fecho, a ordem muda o resultado: assim ele fica igual ao de antes).
+  const original = textoDoProprietario(entrada.prompt, { comRecados: true });
+  const prompt = textoDoProprietario(tirarEnvelopes(entrada.prompt, ['agent-message']));
   const ctx = montarContexto(entrada); // sem sede, manifesto ilegível ou cwd que não resolve: null (os dois calam)
   if (!ctx) return;
   const sessao = String(entrada.session_id || '');
@@ -271,8 +280,8 @@ async function main() {
 
   const textos = [];
   let avisoDoChat = null;
-  if (prompt && ctx.chat && !variavelLigada('INTOCA_SEM_AVISO_TROCADO') && !ehChatDoConsultor(entrada.session_title)) {
-    try { avisoDoChat = chatTrocado(entrada, prompt, ctx, sessao, estado); } catch { avisoDoChat = null; }
+  if ((prompt || original) && ctx.chat && !variavelLigada('INTOCA_SEM_AVISO_TROCADO') && !ehChatDoConsultor(entrada.session_title) && !ehChatDoConferente(entrada.session_title)) {
+    try { avisoDoChat = chatTrocado(entrada, prompt, ctx, sessao, estado, original); } catch { avisoDoChat = null; }
   }
   if (avisoDoChat) textos.push(avisoDoChat);
 
@@ -280,7 +289,7 @@ async function main() {
     const { dicasParaPrompt } = await import('./consultor.mjs');
     const dica = dicasParaPrompt({
       entrada, ctx, estado, texto: prompt, avisouTrocado: Boolean(avisoDoChat),
-      marcarSessao: sessaoValida(sessao) ? (id) => marcarConsultor(sessao, id) : null,
+      marcarSessao: sessaoValida(sessao) ? (id, opcoes) => marcarConsultor(sessao, id, opcoes) : null,
     });
     if (dica) textos.push(dica.texto);
   } catch { /* o consultor nunca derruba o aviso */ }
@@ -288,15 +297,29 @@ async function main() {
   if (textos.length) responder(textos.join(' '));
 }
 
-// A dica dada nesta sessão (só o id) no estado da sessão: a cadência de uma por sessão.
-function marcarConsultor(sessao, id) {
+// Prompt acima do limite: só o Vigia, nas pontas. Nada é gravado (nem estado de sessão, nem consultor.json). Erro: cala.
+async function soOVigia(entrada) {
+  try {
+    const ctx = montarContexto(entrada);
+    if (!ctx) return;
+    const { vigiaNasPontas } = await import('./consultor.mjs');
+    const v = vigiaNasPontas({ entrada, ctx, estado: lerEstado(String(entrada.session_id || '')) });
+    if (v) responder(v.texto);
+  } catch { /* o Vigia nunca derruba o chat */ }
+}
+
+// A dica dada nesta sessão (só o id) no estado da sessão: a cadência de uma por sessão. A dica `aParte` (a do Conferente) tem a marca
+// própria (`aParte`, lista de ids) e não gasta a dica de uma por sessão das outras.
+function marcarConsultor(sessao, id, { aParte = false } = {}) {
   mkdirSync(ESTADO, { recursive: true });
   const atual = lerEstado(sessao) ?? {};
-  writeFileSync(arquivoDeEstado(sessao), JSON.stringify({ ...atual, consultor: { dica: id } }));
+  const c = atual.consultor && typeof atual.consultor === 'object' && !Array.isArray(atual.consultor) ? atual.consultor : {};
+  const consultor = aParte ? { ...c, aParte: [...new Set([...(Array.isArray(c.aParte) ? c.aParte : []), id])] } : { ...c, dica: id };
+  writeFileSync(arquivoDeEstado(sessao), JSON.stringify({ ...atual, consultor }));
 }
 
 // Aviso de chat trocado (regras 14 e 15): o texto, ou null quando cala.
-function chatTrocado(entrada, prompt, ctx, sessao, estado) {
+function chatTrocado(entrada, prompt, ctx, sessao, estado, original = prompt) {
   if (estado?.avisoTrocado?.insistiu === true) return null; // o proprietário já insistiu nesta sessão
 
   const norm = semAcento(prompt);
@@ -353,7 +376,7 @@ function chatTrocado(entrada, prompt, ctx, sessao, estado) {
     return aviso({ chat, cargo: c, citados });
   }
   // Prompt que é a própria ordem de executar uma OS: o prompt-os cuida; o lembrete fica para depois.
-  if (citaArquivoDeOs(prompt)) return null; // linear (PLG-31): a expressão antiga levava dezenas de segundos com os/os/os/...
+  if (citaArquivoDeOs(original)) return null; // linear (PLG-31): a expressão antiga levava dezenas de segundos com os/os/os/...
   if (executor && !jaLembrou(executor.os)) {
     marcar(sessao, { avisou: true, lembrete: executor.os });
     return lembrete(executor.os, executor.recurso);

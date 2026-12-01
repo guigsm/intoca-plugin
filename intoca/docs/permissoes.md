@@ -5,23 +5,25 @@ interessa.
 
 ## Resumo
 
-Antes de editar um arquivo ou rodar um comando, o Claude pede licença. Quem dá a licença é você, ou o **porteiro**:
+Antes de editar um arquivo ou rodar um comando, a IA pede licença. Quem dá a licença é você, ou o **porteiro**:
 o plugin, que conhece as regras do escritório (o regimento) e dispensa a pergunta quando o pedido segue a rotina.
-O **rigor** diz quanto o porteiro dispensa. Há dois níveis prontos e um anunciado:
+O **rigor** diz quanto o porteiro dispensa. Há dois níveis:
 
 | Nível | Em palavras de empresa | O porteiro dispensa a pergunta para | Modo do app gravado na pasta |
 | --- | --- | --- | --- |
 | `cauteloso` | O porteiro pede licença antes de editar código e de rodar comandos que alteram coisas; ler e comandos só de leitura passam. | Ler arquivos comuns; anotar no quadro da governança (`diretoria/` da sede e `ops/` de cada projeto, nunca `autorizacoes/`). | Manual: o app pergunta antes de editar e de rodar o que não é só leitura (o que você já liberou nas suas configurações continua liberado). |
-| `equilibrado` (recomendado e padrão) | O porteiro conhece a rotina. | O mesmo do cauteloso e mais: editar na pasta do próprio projeto ou na worktree dele, comandos de rotina do Git, testes do projeto, worktree em `<sede>/_worktrees`. | Aceitar edições (`acceptEdits`). |
-| autônomo | O porteiro só chamaria para o que é produção. | Chega numa versão seguinte, depois da trava de produção por arquivo. Até lá, vale como equilibrado. | Nenhum. |
+| `equilibrado` (recomendado e padrão) | O porteiro conhece a rotina. | O mesmo do cauteloso e mais: editar na pasta do próprio projeto ou na worktree dele, comandos de rotina do Git (o envio ao servidor fica de fora), testes do projeto, worktree em `<sede>/_worktrees`. | Aceitar edições (`acceptEdits`). |
+
+Um `sede.yaml` antigo com `rigor: autonomo` (ou a variável `INTOCA_RIGOR` com esse valor) continua aceito: vale como
+equilibrado, com aviso. Não é um terceiro nível.
 
 Em qualquer nível, ficam iguais: o bloqueio de arquivo de segredo (`.env`, chaves, credenciais), o bloqueio do que
-o regimento proíbe (pular a verificação, envio forçado, descartar trabalho), a pergunta antes de produção e de
-apagar em massa, e o modo de planejamento, em que o porteiro não dispensa nada.
+o regimento proíbe (pular a verificação, envio forçado, descartar trabalho), a pergunta antes de produção, do envio
+ao servidor (nas pastas com o arquivo gravado a partir da 1.12.0) e de apagar em massa, e o modo de planejamento, em que o porteiro não dispensa nada.
 
 ## O que é uma permissão
 
-Pense na recepção de um prédio. Cada pedido do Claude (abrir um arquivo, escrever, rodar um programa) passa por
+Pense na recepção de um prédio. Cada pedido da IA (abrir um arquivo, escrever, rodar um programa) passa por
 três listas, nesta ordem:
 
 1. **`deny`, a lista de proibidos.** O pedido é recusado, sem conversa. Ninguém libera, nem o porteiro.
@@ -53,7 +55,26 @@ Não faz:
   com a pergunta do app;
 - não decide nada fora de uma sede (pasta sem `sede.yaml` acima e fora das pastas registradas);
 - não é trava de produção: publicar, mexer em domínio ou mandar algo a terceiros depende da autorização por escrito
-  do regimento, e a trava técnica disso ainda está por vir.
+  do regimento, e o plugin ainda não tem uma trava técnica disso.
+
+**O envio ao servidor.** O porteiro não decide nenhum envio ao servidor, em nível nenhum: sem decisão dele, o app
+pode perguntar ou aprovar sozinho, conforme o modo e as suas regras. Os dois modelos de permissão do plugin (o arquivo
+que o `/intoca:rigor` grava) trazem as duas regras de perguntar do envio, que estão em `git-e-github.md`, na seção dos passos do primeiro envio:
+vale para o arquivo gravado a partir da 1.12.0; numa pasta que recebeu esse arquivo, o app pergunta antes do
+envio escrito como comando direto. Uma forma indireta (o envio com a pasta indicada antes do comando, ou feito por outro
+programa) não casa com a regra. **Quem já tinha o arquivo** (gravado por uma versão anterior, ou o seu) não recebe as regras
+sozinho, porque o plugin nunca escreve por cima: o `/intoca:rigor` mostra as duas como regras que faltam no `ask`, e você as
+acrescenta. Fora da sede, ponha as duas regras nas suas configurações.
+
+**Durante uma empreitada.** Enquanto houver, em `<sede>/_worktrees/`, a pasta da empreitada de um projeto (o nome começa
+pelo último nome da `pasta_atual` do projeto no `sede.yaml`, seguido de `-empreitada-`: em `padaria/site`, `site-empreitada-<ID>`), o porteiro dispensa **menos**, nunca mais. Juntar um branch
+(`merge`, ou `pull` de um branch que não é o principal) com o terminal aberto fora de uma worktree de `<sede>/_worktrees/`
+volta para o app. Quem fica sem a dispensa depende do chat e do repositório: o chat do próprio projeto; e, quando o projeto
+mora no repositório da sede, qualquer chat que trabalhe nesse repositório. O `pull` simples e o da `main` seguem como antes.
+Editar arquivos do projeto no checkout principal (menos o quadro da governança) também volta para o app, em qualquer chat.
+Nesses casos o app decide conforme o modo e as suas regras. Não é trava: o porteiro não vê formas indiretas nem outros
+programas, e remover a worktree da empreitada (`git worktree remove`, que o porteiro dispensa) desliga a restrição.
+Detalhe em `empreitada.md`.
 
 ## O arquivo sobrepõe o modo padrão do app
 
@@ -104,7 +125,9 @@ vale o `cauteloso`. Sem nenhuma linha `rigor:` (ou só a comentada do modelo), v
 
 O plugin escreve só `.claude/settings.json`, e só na pasta da sede e nas pastas dos projetos do manifesto. Nunca
 escreve por cima de um arquivo que já existe: nesse caso mostra o trecho do modelo e o que mudaria, e a decisão de
-colar é sua. Para conferir, abra o arquivo da pasta; ele é igual ao modelo do nível no pacote.
+colar é sua. Para conferir, abra o arquivo da pasta: ele é igual ao modelo do nível **na versão do plugin que o gravou**.
+Quando o modelo do pacote muda (como com as regras de perguntar do envio), o arquivo antigo não muda sozinho; o
+`/intoca:rigor` compara e mostra o que falta.
 
 Um limite: o script acha a sede a partir da pasta onde roda (ou pela `INTOCA_SEDE`, ou pelo ponteiro da sede). Se
 não achar nenhuma, como logo depois de criar uma sede sem ponteiro, ele aceita a pasta com `sede.yaml` que o chat
@@ -120,14 +143,15 @@ recebem arquivo.
 
 ## Por perfil
 
-**Nunca usei Git.** Fique no equilibrado. O Claude vai editar os arquivos do projeto sem perguntar, e também pode
+**Nunca usei Git.** Fique no equilibrado. A IA vai editar os arquivos do projeto sem perguntar, e também pode
 apagar ou mover um arquivo solto da pasta do projeto (o modo "aceitar edições" do app permite), mas ainda pede
 licença antes de apagar uma pasta inteira ou à força, instalar dependência ou publicar. Se preferir aprovar cada
 edição de código e cada comando que altera alguma coisa, escolha o cauteloso: vai responder mais perguntas (ler e
 consultar continuam passando), e nada muda no que é bloqueado.
 
 **Uso às vezes.** O equilibrado cobre a rotina (ver o estado, comparar, preparar a versão, buscar do servidor, rodar
-os testes). Fechar a versão e enviar ao servidor seguem com o porteiro, que confere as opções uma a uma.
+os testes). Fechar a versão segue com o porteiro, que confere as opções uma a uma; enviar ao servidor
+não: fica com o app e as suas regras.
 
 **Desenvolvedor.** O `allow` do equilibrado só tem comandos exatos, sem `*` (nada de `--output`, `--upload-pack` ou
 `-n` de pular a verificação escondidos num argumento). O resto da rotina é do hook, que lê as opções uma a uma. Regras de arquivo usam

@@ -35,8 +35,11 @@ const ARQUIVO_ALVO = /^(?:.*[\\/])?sala[\\/](?:server|lancador[\\/](?:inicio|lan
 const FOLGA_WINDOWS_MS = 250; // hora de criação do Windows é exata; sobra só o ruído entre relógios
 const FOLGA_PS_MS = 1000; // `ps` só sabe a hora de criação em segundos (precisão de 1 s)
 const MESMA_HORA_MS = 1000; // duas listagens do mesmo processo diferem no máximo por isto
-export const TETO_JANELA_HOOK_MS = 30000; // um hook que já saiu viveu no máximo isto: `ate` nunca passa de `de` + o teto
+// Um hook que já saiu viveu no máximo isto: `ate` nunca passa de `de` + o teto. O teto supõe que todo hook disparado pelo teste vive no
+// máximo 30 s (todo `spawnSync` do hook usa `timeout: 15000`); hook com vida maior que o teto precisa subir o teto junto.
+export const TETO_JANELA_HOOK_MS = 30000;
 const JANELA_REGISTRO_MS = 5000; // o processo nasce até isto antes de gravar o próprio registro; é só o plano B, o principal é a descendência do hook
+const MAX_VOLTAS_KILL = 5; // voltas de `kill` de `encerrarProcessosDe` antes de desistir com "sobraram vivos"
 const ESPERA = new Int32Array(new SharedArrayBuffer(4));
 const dormir = (ms) => Atomics.wait(ESPERA, 0, 0, ms);
 /** A folga das horas de criação: 250 ms onde a hora é exata (Windows), 1 s onde só há segundos (`ps`). */
@@ -157,7 +160,13 @@ export function selecionar(lista, { casa = null, raizes = [], desde = 0, proprio
     return descendeDoTeste(dono);
   };
 
-  const pilha = [...raizes].map(comoRaiz).filter((r) => Number.isInteger(r.pid) && raizAceita(r)).map((r) => ({
+  // `de` e `ate`, quando vêm, têm de ser números finitos: `NaN` deixaria toda comparação da janela falhar e passar qualquer filho.
+  const hora = (v, nome) => {
+    if (v === undefined) return undefined;
+    if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`auxiliar de processos: raiz com \`${nome}\` inválido (${String(v)}); esperado um número finito (ms desde 1970)`);
+    return v;
+  };
+  const pilha = [...raizes].map(comoRaiz).filter((r) => Number.isInteger(r.pid)).map((r) => ({ ...r, de: hora(r.de, 'de'), ate: hora(r.ate, 'ate') })).filter(raizAceita).map((r) => ({
     pai: r.pid, janela: r.saiu ? [(r.de ?? inicio) - folga, Math.min(r.ate ?? Infinity, (r.de ?? inicio) + TETO_JANELA_HOOK_MS) + folga] : null, // raiz que saiu sem `ate` também tem janela (o teto)
   }));
   const vistos = new Set();
@@ -229,18 +238,29 @@ export function encerrarProcessosDe(opcoes, { esperaMs = 15000, listar = listarP
   const real = classicaReal(env);
   const realViva = real && pidVivo(real.pid) ? real.pid : null;
   const encerrados = new Set();
-  const fim = Date.now() + esperaMs;
+  // O prazo só começa a contar no primeiro `kill`: a listagem sob carga pode levar até 120 s, e contar antes dela lançaria "sobraram
+  // vivos" sem ter tentado matar nada. A espera depois de cada `kill` tem prazo próprio (`esperaMs`), e o tempo de cada nova listagem
+  // não gasta o prazo. Como o prazo se renova com o tempo da listagem, há também um teto absoluto de voltas de `kill` (`MAX_VOLTAS_KILL`):
+  // PID que a listagem mostra e que `pidVivo` nega, ou algo que se relança a cada volta, nunca prende o laço. A guarda da Clássica real
+  // continua antes de qualquer `kill`.
+  let fim = null;
+  let voltas = 0;
   try {
     for (;;) {
+      const antes = Date.now();
       const vivos = restantes(opcoes, { listar });
+      if (fim !== null) fim += Date.now() - antes;
       if (!vivos.length) return [...encerrados];
       if (realViva && vivos.some((p) => p.pid === realViva)) throw new Error(`auxiliar de processos: a seleção alcançou a Clássica real (PID ${realViva}); nada foi encerrado`);
-      if (Date.now() > fim) throw new Error(`auxiliar de processos: sobraram vivos depois de ${esperaMs} ms: ${vivos.map((p) => p.pid).join(', ')}`);
+      if ((fim !== null && Date.now() > fim) || voltas >= MAX_VOLTAS_KILL) throw new Error(`auxiliar de processos: sobraram vivos depois de ${esperaMs} ms: ${vivos.map((p) => p.pid).join(', ')}`);
       for (const p of vivos) {
         encerrados.add(p.pid);
         try { process.kill(p.pid, 'SIGKILL'); } catch { /* já saiu */ }
       }
-      while (vivos.some((p) => pidVivo(p.pid)) && Date.now() < fim) dormir(50);
+      voltas += 1;
+      fim ??= Date.now() + esperaMs;
+      const fimEspera = Date.now() + esperaMs;
+      while (vivos.some((p) => pidVivo(p.pid)) && Date.now() < fimEspera) dormir(50);
     }
   } finally {
     if (realViva && !pidVivo(realViva)) throw new Error(`auxiliar de processos: a Clássica real (PID ${realViva}) deixou de existir durante a limpeza`);
@@ -280,9 +300,9 @@ export async function provarSaida({ porta = null, pids = [] }, { ms = 10000 } = 
  * `TETO_JANELA_HOOK_MS`. Sem `saiu`, lê a hora de criação do processo vivo agora (uma listagem). A limpeza também roda sozinha se
  * o processo de teste for interrompido (SIGINT, SIGTERM) ou sair com algo ainda vivo.
  */
-export function guardar({ casa, raizes = [], desde = Date.now() - 2000 } = {}) {
+export function guardar({ casa, raizes = [], desde = Date.now() - 2000 } = {}, { limpar = encerrarProcessosDe } = {}) {
   const opcoes = { casa, raizes: [...raizes], desde };
-  const encerrar = () => encerrarProcessosDe(opcoes);
+  const encerrar = () => limpar(opcoes);
   const aoSair = () => { try { encerrar(); } catch (e) { process.stderr.write(`${e?.message ?? e}\n`); /* o processo já está saindo: só avisa */ } };
   const aoInterromper = (sinal) => () => { aoSair(); process.exit(sinal === 'SIGINT' ? 130 : 143); };
   const ouvintes = [['exit', aoSair], ['SIGINT', aoInterromper('SIGINT')], ['SIGTERM', aoInterromper('SIGTERM')], ['SIGHUP', aoInterromper('SIGTERM')], ['SIGBREAK', aoInterromper('SIGTERM')]];
@@ -303,8 +323,10 @@ export function guardar({ casa, raizes = [], desde = Date.now() - 2000 } = {}) {
       opcoes.raizes.push(vivo?.criado ? { pid, criado: vivo.criado } : janela(tomado));
     },
     encerrar: () => {
+      // Os ouvintes de saída só saem depois do sucesso: se a limpeza lança, o órfão fica e a saída do processo tenta de novo.
+      const r = encerrar();
       for (const [ev, fn] of ouvintes) process.off(ev, fn);
-      return encerrar();
+      return r;
     },
   };
 }

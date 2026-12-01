@@ -21,7 +21,8 @@ Gera o arquivo que contrata um executor. A OS precisa ser lida sozinha, em um ch
 2. **Tema.** Duas a quatro palavras, minúsculas, sem acento, separadas por hífen. O arquivo é
    `os/<ID>-<tema>.md`.
 3. **Copiar** `modelos/os.md` e preencher todos os campos. Nenhum `<marcador>` pode sobrar.
-4. **Cabeçalho.** Modelo e esforço do nível da triagem, com a instrução de conferir o modelo.
+4. **Cabeçalho.** Modelo e esforço do nível da triagem, com a instrução de conferir o modelo, e os campos "Já
+   aprovado no pedido" e "Permissões do app previstas" (regra abaixo).
 5. **Contexto.** Liste arquivos por caminho, com o motivo. Só leitura. Coisa que o executor não
    consegue deduzir (decisão passada, restrição, o que está congelado) vai em "Decisões já tomadas".
 6. **Entregas.** Uma por linha, com caminho relativo e formato. Verbo no imperativo.
@@ -35,9 +36,35 @@ Gera o arquivo que contrata um executor. A OS precisa ser lida sozinha, em um ch
 - Sem caminho de máquina nos arquivos do núcleo. Caminho absoluto só vale na instrução que o
   proprietário cola no chat novo.
 - Não incluir segredo. Indicar onde ele está, não o valor.
+- **Já aprovado no pedido.** A OS diz o que a triagem respondida aprovou (o "vai", os efeitos externos e o envio a
+  terceiros, cada um com teto), com o arquivo de autorização quando houver, para o executor não perguntar de novo:
+  aprovado, não se pergunta de novo o que o plano cobre, e fora do aprovado, o executor para. Envio e produção só com o
+  arquivo de autorização: sem o arquivo, o que está escrito na OS não os aprova. As permissões do app previstas vão à
+  parte, pelo nome do comando ou da ação, e são previstas, não aprovadas: prever uma permissão do app não a concede, e
+  nenhum chat muda regra de permissão por causa disso. O aprovado não cobre pergunta nem negativa do app ou de hook;
+  negativa não se contorna. No fim, só pedem o "pode", com autorização em arquivo, a publicação final em produção, a
+  exclusão irreversível e qualquer outro ato sem volta que não seja o envio com teto (e a mescla na `main` quando é
+  portão).
 - Produção na OS só com autorização já gravada, citada no campo "Autorização" da OS: na sede,
   `diretoria/autorizacoes/<ID>.md`; no projeto, `ops/autorizacoes/<ID>.md`. Sem o arquivo, a OS não
   inclui o passo de produção.
+- Envio a terceiros na OS só com o teto transcrito na autorização em arquivo, copiado da triagem que mostrou o teto por
+  extenso e que o proprietário respondeu (destinatários pelo nome, texto ou modelo, quantidade, validade com data);
+  silêncio ou "vai direto" não contam. Conta só quem respondeu aprovando o envio: resposta que pergunta, recusa, muda
+  o teto ou não trata dele não conta. A OS cita o arquivo e manda comparar cada envio com ele antes e, na dúvida, não
+  reenviar. Mudou destinatário, conteúdo ou quantidade, ou passou a validade: volta a ser portão.
+- Publicação (tudo o que alcança público aberto ou indeterminado ou torna algo público: disparo em massa, newsletter,
+  post em grupo ou canal, repositório tornado público, catálogo, tag), exclusão irreversível e outro ato sem volta são
+  produção, não envio. Na dúvida, o maior; entre envio e publicação, publicação. Escrita em dado, esquema, CRM ou configuração de
+  conta em produção também é publicação final (A3).
+- Mesclar na `main` só é portão quando a `main` publica ou é o que está em uso; sem saber, é portão. A OS só manda
+  mesclar na `main` sem a autorização do portão se a triagem registrou que a `main` não publica nem está em uso; nos
+  outros casos, cita o arquivo do "pode" que cita o commit conferido, ou não inclui a mescla. O registro da triagem
+  cita a prova de que a `main` não publica nem está em uso, ou a resposta do proprietário; não achar arquivo de deploy
+  não é prova.
+- A regra mais solta só vale onde o regimento da sede a diz (o envio com teto como A2 e a mescla na `main` fora do
+  portão); regimento que não diz: o envio e, na empreitada, a mescla na `main` pedem o "pode" no fim, como antes.
+  Regimento, modelo ou carta de projeto mais estrita prevalece.
 
 ## Depois
 

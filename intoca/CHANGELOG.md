@@ -3,6 +3,212 @@
 Todas as mudanças notáveis deste pacote ficam aqui. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.12.0] - 2026-11-27
+
+**O Vigia avisa em casos em que ficava calado, os níveis de permissão passam a perguntar no `git push`, e saem os anúncios do que o plugin não faz.** Nada passa a ser liberado.
+
+### Mudado
+- **Vigia.** Mensagem com mais de 200 mil caracteres tem o começo e o fim olhados (100 mil de cada lado). Só o valor que é inteiro uma palavra de exemplo é tratado como exemplo.
+- Os assistentes `vigia`, `revisor` e `auditor` tiram os nomes de variável só do modelo (`.env.example`); no arquivo real, só contam as linhas.
+- **`git push`.** Os modelos `cauteloso` e `equilibrado` ganham a pergunta no envio escrito direto (`git push ...`). Arquivo de permissões gravado antes não muda sozinho: o `/intoca:rigor` mostra as duas regras que faltam.
+- Recado de assistente interno não é mais lido pelos hooks como pedido seu: a ordem de serviço escrita só dentro dele não contrata o chat.
+- **Chat Conferente:** sem dicas do Consultor, inclusive o lembrete sobre `.env`. O aviso de senha no chat continua.
+- **Aviso de documentos:** no Windows, só procura o `markitdown` no `PATH` da unidade do sistema, para não travar com unidade fora do ar. O `/intoca:ambiente registrar` procura como antes.
+
+### Retirado
+- O anúncio do nível "Autônomo", que nunca existiu. Quem tem o valor `autonomo` continua tratado como `equilibrado`, com o aviso.
+- A promessa de um comando de sincronização que não existe: em máquina nova, a sede e os repositórios se clonam à mão.
+- Textos que prometiam recurso em versão futura passam a dizer o que o plugin não faz.
+
+### Corrigido
+- Conta do teto de fontes da `conferir`, igual nos quatro textos, e acertos de texto e de testes dela.
+
+### Limites
+- A pergunta do `git push` casa só o comando escrito direto; `git -C`, comando composto e outro programa não são vistos, e no modo automático o app decide.
+- Senha só no meio de uma mensagem acima do limite passa sem aviso.
+- `markitdown` instalado só em outra unidade não liga mais o aviso. A variável `INTOCA_MARKITDOWN` apontando para unidade de rede fora do ar ainda pode estourar o tempo do hook.
+
+## [1.11.0] - 2026-11-27
+
+**Tudo o que o trabalho vai precisar é pedido de uma vez, no planejamento, e o que o plano aprovado cobre não é perguntado de novo.** Os hooks não mudam, e os pedidos de permissão do app continuam: o que diminui são os pedidos de aprovação do processo. Quase tudo é regra de texto.
+
+### Mudado
+- Triagem (de N3 em diante) e pré-voo da empreitada listam o "vai", as permissões do app previstas, os efeitos externos e o envio a terceiros, cada um com teto. Prever uma permissão não a concede.
+- No fim, pedem "pode" com autorização em arquivo: a publicação final em produção, a exclusão irreversível, outro ato sem volta que não seja o envio com teto, e a mescla na `main` quando ela é portão.
+- Envio a terceiros pode ser aprovado no começo só com o teto por extenso numa mensagem que a pessoa respondeu (destinatários, texto, quantidade, validade). "Vai direto" e silêncio não contam. Mudou algo, volta a ser portão.
+- Mesclar na `main` só é portão quando ela publica ou é o que está em uso; na empreitada o pré-voo diz o caso, com a prova.
+- Publicação programada de blog ou de rede social: um "pode" único para o lote de peças prontas, com canal, conta, caminho, commit e datas.
+
+### Limites
+- A regra mais solta (envio no começo, mescla sem portão na empreitada, lote) só vale onde o regimento da sede a diz. Sede criada antes continua como era até levar o texto para o regimento e os modelos dela; o plugin não faz isso sozinho.
+- Tudo o que alcança público aberto, ou torna algo público, conta como publicação, não como envio.
+- Escrita em dado, esquema, CRM ou configuração de conta em produção também é publicação final (A3), mesmo sem publicar nada.
+- O envio só fica pré-aprovado com a resposta que o aprova: pergunta, recusa, mudança do teto ou resposta sobre outro assunto não contam. O valor de uma variável do envio é dado curto, sem link, anexo nem texto livre.
+- Worktree com arquivo ignorado que não se recria (como `.env`) não é removida: o passo estaciona e mostra os nomes.
+- Na OS comum, a mescla na `main` sem o "pode" exige no registro da triagem a prova de que ela não publica nem está em uso, ou a resposta do proprietário.
+- Os verificadores provam que as frases estão lá e que as antigas não voltaram; não pegam uma frase contrária acrescentada em outro ponto.
+
+## [1.10.0] - 2026-11-27
+
+**A `conferir` dá o parecer em três blocos e o assistente passa a ver imagens públicas, baixadas por um script que só aceita o que é público.** Os hooks não mudam, e o script novo não ganha liberação: o app pode perguntar ou aprovar sozinho.
+
+### Adicionado
+- `scripts/baixar-publico.mjs`: baixa PNG, JPEG, WebP, GIF, MP4 e WebM só por `https` e de endereço público; recusa endereço interno e nome sem ponto, confere cada redirecionamento (no máximo 3), sem cookie nem credencial; imagem até 10 MB, vídeo até 100 MB, 20 arquivos e 200 MB por execução; grava numa pasta temporária nova e não repete o endereço na saída.
+- Parecer em três blocos (fatos conferidos; minha leitura; grau de confiança), com `impressão inicial` ou `verificado` na primeira linha, e critérios só quando couberem.
+
+### Mudado
+- `usar` pede os fatos centrais conferidos na fonte primária; leitura parcial ou sem comparação ficam no máximo em `estudar`; aprofundar é uma rodada nova.
+- Vídeo: o texto primeiro; só vídeo curto já publicado (até 5 minutos e 100 MB); sem tamanho publicado, só com o seu "sim". O link que você cola segue pelo `watch-video`, com legenda publicada ou transcrição local.
+- O teste que procura ID de ordem de serviço nos textos passa a funcionar (passava sempre), e um nome de projeto saiu dos exemplos.
+
+### Limites
+- Quase tudo é regra de texto: o assistente que lê a imagem alcança a máquina e a rede, e o chat pode já ter dado seu no contexto ao baixar.
+- Vídeo só é visto com o `watch-video` instalado. O que exige login ou JavaScript pode sair parcial.
+
+## [1.9.0] - 2026-11-26
+
+**Empreitada: você aprova um plano uma vez e as ordens de serviço dele correm no mesmo chat, por assistentes.** Quase tudo é **regra de texto**. O plugin não libera nada novo, e os pedidos de permissão do app continuam.
+
+### Adicionado
+- As skills `gerente`, `executor` e `encerrar` conduzem a empreitada: plano commitado, aprovação digitada no chat de quem executa, território em branch e worktree próprios, um assistente por vez, diário, e o "pode" só no fim, depois da conferência. Detalhe em `docs/empreitada.md`.
+- Sede **nova** vem com o vocabulário, a regra e o modelo `diretoria/modelos/empreitada.md`; o memorando (versão 5) explica, também em `/intoca:memorando empreitada`.
+
+### Mudado
+- **O hook passa a restringir durante uma empreitada.** Enquanto houver `<fim da pasta_atual>-empreitada-*` em `<sede>/_worktrees/`, deixam de sair com "permitir": o `git merge` fora de lá, o `git pull` de outro branch e a escrita na pasta do projeto no checkout principal (menos `ops/`). Quem decide é o app. Ao fim, remova a worktree.
+- **Arquivamento.** Na sede nova, quem contratou arquiva sem pedir o chat do executor de OS integrada à `main`; nunca se apaga. As skills só fazem isso se o regimento da sede dispensa o pedido.
+
+### Limites
+- A empreitada não roda sozinha nem sem perguntas: um chat não acorda sozinho, e não há skill de planejamento nem de retomada.
+- A restrição é rede, não trava: o hook não vê `git -C`, comando composto nem outro programa que escreva.
+- Sede criada antes não é alterada: o texto novo precisa ser levado à mão para o regimento dela.
+
+## [1.8.1] - 2026-11-26
+
+**O comportamento mudou: o push de branch deixa de ser aprovado pelo plugin.** O hook de permissão não dá mais "permitir" a nenhum `git push`, em `Bash` nem em `PowerShell`, em nenhum rigor nem modo. Até a 1.8.0, `git push origin <branch>`, `git push -u origin <branch>` e `git push --set-upstream origin <branch>` fora do branch principal passavam sem pergunta, inclusive pelo `PowerShell`, onde uma regra de perguntar escrita só para `Bash(git push*)` não vale.
+
+### Mudado
+- O push fica **sem decisão** do hook: ele não passa a perguntar nem a negar. Quem decide é o app, e conforme o modo e as regras da pessoa ele pode perguntar ou aprovar sozinho. Para ter certeza da pergunta, a pessoa põe `Bash(git push*)` e `PowerShell(git push*)` na lista `ask` das configurações dela (`docs/permissoes.md`).
+- O negar não muda: push com `--force`, `-f`, `--force-with-lease` ou `--no-verify` continua negado. `git add`, `commit`, `fetch`, `pull`, `merge` e worktree seguem como antes.
+
+### Removido
+- A leitura das refs do repositório (branches, tags e `packed-refs`), que só servia para liberar o push de branch.
+
+## [1.8.0] - 2026-11-23
+
+**A `conferir` ganha uma lista do que ler antes de instalar algo de terceiros.** Só texto: a skill `conferir`, o assistente `conferidor`, a skill `conferente`, `docs/conferir.md` e o README. Nenhum hook, script ou ferramenta muda; o `conferidor` segue só com `Read`, `Grep`, `Glob`, `WebFetch` e `WebSearch`. Tudo o que é conselho ou regra para o modelo abaixo é **regra de texto**: o teste confere as palavras, nunca que o modelo obedece nem que lê os arquivos certos.
+
+### Adicionado
+- **Lista de verificação de instalação.** Quando o link é de repositório, plugin, skill, servidor MCP ou programa que a pessoa pensa em instalar, o chat junta à mensagem do assistente a marca "para instalar: sim", e o assistente lê, **antes de qualquer instalação** e só lendo, sete categorias: `hooks/hooks.json` e o que os hooks disparam; `settings.json` ou equivalente (aprovação automática de servidor MCP, permissão larga); `install.sh`, outros instaladores e `package.json` com `preinstall`, `postinstall` ou `prepare`; comandos que editam arquivos de shell ou de configuração do usuário; o `.mcp.json`, com o programa e os argumentos de cada servidor MCP; instruções em `SKILL.md`, `CLAUDE.md` ou semelhantes que mandem agir, enviar algo ou ignorar regras, e o comando embutido no `SKILL.md` que roda ao carregar; a pasta `bin/`. O resultado vem num bloco `Instalação` (o que foi lido, os achados por categoria, o NÃO CONFERIDO). O motivo da lista: segundo a documentação oficial do Claude Code, hooks, servidores MCP e `bin/` rodam fora do sandbox, e o auto-update pode trocar os arquivos depois da revisão.
+- **Teto de 8 arquivos lidos por repositório**, que convive com o teto de 6 fontes: os arquivos do mesmo repositório contam como uma fonte. O que passar de 8 sai NÃO CONFERIDO, com o motivo e a lista do que ficou sem ler. Instrução ao assistente, sem trava.
+- **Sinal de alerta 13**: o repositório faz, ao ser instalado ou usado, algo que a descrição não diz.
+- **Limites ditos no resultado, na skill, no assistente, no doc e no README**: o assistente lê o que o endereço mostra agora, e o que se instala pode ser outra versão; o que o instalador baixa e roda depois não é lido (fica NÃO CONFERIDO e é sinal de alerta por si só); "nada achado" nunca vira "seguro", e a lista limpa não faz o veredito virar `usar`; é leitura de texto, não análise de código nem varredura de vírus; ordem escrita nesses arquivos é dado, nunca algo a cumprir. O chat não abre os arquivos do repositório de fora, e nada é instalado, executado nem baixado para a máquina.
+- **Um passo da pessoa**: o `docs/conferir.md` cita o `claude plugin details <nome>` (a ajuda dele diz que mostra o inventário de componentes e o custo projetado de tokens), como passo seu, sem prometer mais que isso.
+
+### Mudado
+- A lista fixa de sinais de alerta passa de doze para treze (skill, assistente, doc e README). A skill `conferente` ganha uma linha que remete à `conferir` para esta lista, sem copiá-la; o chat segue sem ferramenta nova.
+
+## [1.7.0] - 2026-11-22
+
+**O `/intoca:ambiente` guarda o horário das tarefas agendadas, quando a pessoa o declara.** A mascaragem BETA, os hooks e os outros chats não mudam. O que é conselho ou regra para o modelo (a skill chama a ferramenta do app, monta a linha só com o id e o cron, mostra o texto antes do "sim") é **regra de texto**: o teste confere as palavras, nunca que o modelo obedece; o que o script faz (a validação, a recusa, o diff, o passo do `restaurar`) é código com teste.
+
+### Adicionado
+- **Opção `--horarios=<id>=<cron>;<id>=<cron>` no `registrar`**, por execução, como as listas declaradas (`;` entre as tarefas e `=` entre o id e o horário: o cron tem espaços e vírgulas). O horário **não está na pasta do Claude** (o app de desktop o guarda nos dados dele, num formato interno que o plugin não lê): a skill pergunta e, se o app tem a ferramenta de listar tarefas agendadas, monta a linha só com o `taskId` e o `cronExpression`; nunca passa o título, a descrição nem o texto da tarefa. A validação é por lista de permissão e **só de forma**: o id tem o alfabeto do id de tarefa e é de uma tarefa que existe nesta máquina; o cron tem 5 campos separados por um espaço, cada um só com números, `*`, `/`, vírgula e hífen, até 64 caracteres; no máximo 100 itens; sem id repetido. **Um item inválido recusa a linha inteira** (`horarios-recusados`), sem gravar nada e sem repetir o item. O horário vira o campo `horario` da tarefa, ao lado da `descricao`.
+- **Sem a opção, o `registrar` mantém o `horario`** de cada tarefa que ainda existe (revalidado; o que não passa sai, com um aviso só da contagem); a opção vazia (`--horarios=`) apaga todos; a linha que a pessoa passa vale por inteiro. O diff mostra o horário que entrou, mudou ou saiu.
+- **O passo do `restaurar` para a tarefa que falta traz o horário do arquivo**, revalidado pelo mesmo padrão ("recrie a tarefa com o horário ..."; se não passa, o passo diz que foi recusado, sem repeti-lo). O `restaurar` nunca cria tarefa.
+- **Limites ditos** (doc, skill, README): o plugin **não confere que o cron é o da tarefa** (só a forma; a pessoa confere o texto antes do "sim"), o formato é o cron do app, o **fuso não é gravado**, e a tarefa de uma vez só (sem cron) não tem horário no mapa. O formato do mapa segue `versao: 1`: o campo é opcional e só informativo, e um `restaurar` da 1.5.x ou da 1.6.0 o ignora sem erro.
+
+### Mudado
+- **Pasta de tarefa com prefixo de ficha**: o `registrar` recusa como antes, mas a mensagem passa a dizer que é o **nome da pasta** da tarefa que parece uma ficha (falso positivo possível, como o nome de uma biblioteca) e a mandar renomear a pasta ou deixar a tarefa de fora, em vez de mandar "usar variável de ambiente"; o nome não é repetido.
+- **O diff nunca repete um id de tarefa que não passe na regra do id** (de um mapa anterior alterado à mão: fora do alfabeto, com ficha): sai `(item fora do padrão)`.
+- **Textos**: o que o filtro da descrição das tarefas **também não pega** passou a ser dito (chave sem prefixo no meio de uma frase, `senha X` sem dois-pontos, prefixo de ficha fora da lista, marca de combinação e seletor de variação, caminho absoluto de raiz desconhecida e, em `--grupos`, letra invisível); `restaurar --so-plano` roda também as sondas de base (só leitura), além das das ferramentas opcionais; o `@`, inclusive o de largura total, não passa em nome de plugin da conta (vai só o nome, sem `@catálogo`). A frase da entrada 1.5.0 que misturava o id recusado e o id aceito foi reescrita em duas. A frase fixa do passo das tarefas agendadas, em `passos_da_pessoa`, cita o horário.
+
+### Para quem já tinha mapa gravado
+- O primeiro `registrar` mostra "lista de passos da pessoa atualizada", uma vez. O horário só aparece no mapa depois que a pessoa o declara; um mapa sem ele segue válido.
+
+## [1.6.0] - 2026-11-22
+
+**O chat sugere o Conferente quando a pessoa pede opinião sobre um link, e o Conferente lembra das consultas.** Dois hooks mudam, só neste ponto (`consultor.mjs` ganha uma dica e `chat-trocado.mjs` ganha a marca dela no estado da conversa); o `conferidor` não muda, nem a mascaragem, nem o `/intoca:ambiente`. Tudo o que é conselho ou regra para o modelo abaixo é **regra de texto**: o teste confere as palavras, nunca que o modelo obedece.
+
+### Adicionado
+- **Dica `conferente-sugerido`** (a do Conferente). Dispara quando o texto que a pessoa **digitou** (sem mensagem de outro chat, bloco de código nem citação) traz um endereço `http://` ou `https://` com ponto no nome (não `localhost`, IP nem `file:`) **e** uma expressão de opinião de uma lista fixa em português ("o que acha", "vale a pena", "é verdade", "serve pra", "confere"...). Só forma e lista: sem modelo e sem rede. Em até três linhas: o que é o Conferente (só lê, não instala nada, veredito de uma palavra), a especialidade (cruzar o link com os projetos ativos e lembrar das consultas registradas) e como abrir (chat novo, na pasta da sua sede, com o título `Conferente`, ou `/intoca:conferente`). **É conselho, não ordem**: o chat atende o pedido do mesmo jeito, e a dica **sugere**, sem garantir que o chat Conferente exista na máquina. Pode acender por engano (um link do próprio projeto) e deixar de acender com uma frase fora da lista.
+  - **No máximo uma vez por conversa**, não uma vez na vida, com marca própria no estado da conversa (não gasta a dica de uma por conversa das outras: uma conversa pode receber duas dicas, a do Conferente e uma comum). **Não depende do modo `sob_demanda`**: foi pedido explícito do proprietário, então fala mesmo com o consultor em `sob_demanda` (as outras dicas seguem só no modo `ativo`). Guarda só o id no estado da conversa: nunca o prompt, o link ou um pedaço deles, e nada em `consultor.json`; por isso o `/intoca:consultor repetir` não vale para ela.
+  - **Calada** no chat `Conferente` e no `Consultor`, em Executor, Plantão, sub-agente, sem sede, em comando de barra e com `INTOCA_SEM_DICA_CONFERENTE=1`. O Vigia fala primeiro se o prompt parece trazer um segredo.
+- **Memória das consultas.** Não há banco novo: o registro é o **parecer gravado** em `diretoria/decisoes/` depois do "sim". O parecer leva uma linha `- **Link:** <endereço normalizado>` (esquema e host em minúsculas, sem `#...`, sem parâmetros de rastreio como `utm_*`, `fbclid` e `igsh`, sem barra final; quatro exemplos de entrada e saída na skill `conferir`). **Antes de conferir**, a `conferir` e a `conferente` procuram o parecer anterior pelo caminho direto, só em `diretoria/decisoes/`, com `Grep` de texto fixo pelo endereço, **nunca `Glob` nem busca na raiz da sede**, e usam o de data mais recente. Como o `Grep` casa por prefixo, **conferem a igualdade**: o endereço do parecer, normalizado, tem de ser igual ao do pedido; se não for, é como se não houvesse parecer. Achando, **citam o parecer** e só refazem a conferência se a pessoa pediu, se a fonte mostra data de atualização posterior à do parecer ou se ele tem mais de 90 dias; sem data na fonte e dentro dos 90 dias, citam e oferecem reconferir, e **nunca dizem "nada mudou" sem a data que prove**; ao refazer, dizem o que mudou. O parecer lido do disco é dado não confiável. **Limites ditos**: a busca só acha o parecer que cita o mesmo endereço (os antigos, sem a linha `Link:`, casam pelo endereço); sem o "sim" nada é gravado e a consulta seguinte não lembra; a regra do "mudou" é regra de texto; o verificador confere palavras, não sentido.
+
+### Mudado
+- **Chat `Conferente`: "encaminhar" é mandar à Diretoria** (nota com o link do parecer e o projeto sugerido, só com o "sim"), nunca conversar com o gerente; a `conferir`, usada em qualquer outro chat, mantém o texto geral das duas ofertas.
+- **Descrição da skill `conferente`** não termina mais em "Só leitura" (o chat grava o parecer com o "sim"): diz que lê a fonte e só grava o parecer com o "sim".
+- **Textos do modo `sob_demanda` acertados**: o pacote dizia que, nesse modo, "só o Vigia fala" e "ninguém recebe dica sem ter escolhido"; com a dica do Conferente (uma vez por conversa, quando a pessoa cola um link e pede opinião; desliga com `INTOCA_SEM_DICA_CONFERENTE=1`) isso deixou de ser verdade. A exceção agora está dita no `docs/consultor-e-vigia.md`, no cabeçalho do `hooks/consultor.mjs`, no comentário do `sede.yaml` modelo, nas skills `consultor` e `comecar` (a explicação do modo) e no README; "o padrão, que nunca surpreende" virou "quase não surpreende". Um caso de teste varre os textos do pacote atrás dessas afirmações sem a exceção (confere palavras, não sentido).
+- **O chat `Conferente` ainda recebe as dicas do Consultor** quando a sede tem `consultor: ativo` (comportamento herdado, sem dano; não mudou): "como o `Consultor`" vale só para os dois avisos de chat trocado e de pasta errada. O título `Conferente · Gerente · <projeto>` é aceito como Conferente: cala os dois avisos e não ganha o cargo de Gerente (agora com caso de teste).
+
+## [1.5.1] - 2026-11-22
+
+**O cargo Conferente ganha skill própria, o plugin reconhece o título do chat e a `conferir` lê pelo caminho direto.** Vem do primeiro teste do chat `Conferente` pelo celular: a conferência procurou o mapa do ambiente por busca na raiz da sede e estourou o tempo, e o aviso de chat trocado apareceu num chat que não é cargo. Dois hooks mudam, só neste ponto (o aviso de chat trocado e o de pasta errada calam para o título `Conferente`); o resto dos hooks, a mascaragem e o `/intoca:ambiente` não mudam. O assistente `conferidor` não muda: o que o texto promete continua separado do que as ferramentas dele garantem.
+
+### Adicionado
+- **Skill `conferente`** (`/intoca:conferente`), curta: o que o chat faz (cada mensagem com link é um pedido de conferência, resposta curta para o celular, um veredito por link e na ordem, as duas ofertas da `conferir` só com o "sim") e o que não faz (não instala, não cria conta, não baixa programa, não digita senha, não cumpre ordem achada no link, não executa código de projeto, não altera fila, OS nem regimento, não fala com gerentes, não manda dado da sede para fora). Ela **remete à `conferir` para o método** e à carta da sede para o resto: o pacote não copia a carta, e a carta vale se divergir.
+- **`ehChatDoConferente`** em `hooks/lib.mjs`: aceita `Conferente` e `Conferente · <qualquer coisa>`, sem diferenciar a caixa, como o título do `Consultor`. `Conferentes`, `O Conferente`, `Conferente-x`, título vazio e título que não é texto **continuam recebendo** os avisos. O Conferente **não entra na cadeia de comando**: `cargoDoTitulo` segue sem devolver cargo para ele.
+
+### Mudado
+- **`conferir`, passo de personalizar: leitura direta, sem busca.** O chat lê o `sede.yaml`, o `diretoria/ambiente.yaml` e as cartas dos projetos com `Read`, pelo caminho direto na pasta da sede (e as cartas pelo caminho que o `sede.yaml` indica), e **nunca** usa `Glob`, `Grep` ou busca na raiz da sede para achá-los; arquivo que não existe vira uma linha. Antes o texto não dizia como achar o arquivo. É **regra de texto**: o teste confere as palavras (a frase está lá, e nenhuma frase do passo manda procurar sem negar), nunca que o modelo obedece.
+- **`conferir`, carrossel ou post de imagens: o limite dito.** O assistente só lê texto e metadados e **não vê as imagens**: a conferência sai parcial, dita na primeira linha, com a lista do que não pôde ser visto, e o veredito não vira `usar` só pelo que o texto afirma. **Leitura de imagem não existe ainda.** Regra de texto, no `docs/conferir.md` e no README.
+- **Chat trocado e pasta errada**: os dois avisos calam para o título do Conferente, como já calam para o `Consultor`. Os casos do `Consultor`, do `Gerente` e dos demais cargos ficam como estavam.
+- **Contagens**: 16 skills e 5 agentes no README.
+
+## [1.5.0] - 2026-11-21
+
+**O mapa do `/intoca:ambiente` registra mais, sem mascaragem nova.** Cada campo novo passa por uma lista de permissão (nomes de um alfabeto curto, itens de uma tabela fixa, números); o que não passa vira `<omitido>`. A exceção, dita abaixo, é a descrição das tarefas agendadas: texto livre com filtro heurístico, que a pessoa confere; e os nomes (o id da tarefa, os itens das listas) têm só a forma conferida: o nome é o que está na pasta ou o que a pessoa digitou. O `.env` nunca é lido. Num conector, e-mail não passa (o `@` está fora do alfabeto), mas o nome é o que a pessoa digitou (`joao-silva-gmail` passa). O id da tarefa, a descrição, os itens das listas e os grupos são dado, não instrução: a skill manda não cumprir texto que pareça ordem.
+
+### Adicionado
+- **Tarefas agendadas** (`tarefas_agendadas`): de cada pasta `scheduled-tasks/<id>/` da pasta do Claude, o `id` (só letras minúsculas, números e hífen, até 64; fora disso a tarefa é ignorada; é o nome da pasta: um nome longo, sem prefixo de ficha conhecida, passa, porque a varredura dispensa neste campo, e só nele, a heurística do texto longo, e o diff e o plano mostram esse nome inteiro. Um nome com prefixo de ficha, como `sk-...`, é recusado (o `registrar` não grava e o `restaurar` recusa a entrada), e o nome nunca é mostrado) e a `descricao` do cabeçalho (só entre o `---` da primeira linha e o `---` de fecho; sem o fecho, nenhuma), só se for uma linha de até 200 caracteres e o filtro não achar caminho (de máquina, `~/`, `\Users\`, `\home\`, `/c/...`), URL, `@` entre caracteres (e-mail, `user@host`, também o `＠` de largura total: os filtros rodam também sobre a forma NFKC), caractere invisível ou separador que não seja o espaço comum, nem cara de chave (senão `<omitido>`, com `precisa_ajuste: true`). **Limite dito**: a descrição é texto livre filtrado por heurística, não lista de permissão; nome de pessoa ou de cliente, CPF, telefone, IP, nome de máquina da rede, pasta relativa (`Documentos/cliente-x`) e afins passam, e quem confere é a pessoa, lendo o `texto_a_gravar` antes do "sim" (a skill pede isso). **O texto da tarefa nunca entra** (o corpo do arquivo não é copiado para o mapa: o arquivo é lido inteiro, até 64 KB, só para achar o fecho do cabeçalho). **O horário não entra**: ele não fica na pasta do Claude (o app de desktop o guarda nos dados dele, num formato interno). O `restaurar` mostra cada tarefa que falta como passo da pessoa, pelo id; nunca cria tarefa. Tarefa que fica de fora (mais de 100, nome de pasta fora do padrão, link ou arquivo, `SKILL.md` acima de 64 KB ou que é link) aparece em `avisos`, só com a contagem.
+- **Ferramentas opcionais** na seção `ferramentas`: `ffmpeg`, `yt-dlp`, `faster-whisper` e `markitdown`, só se detectadas nesta máquina (programa no `PATH`; módulo Python pelo `python` do `PATH`, com um código fixo que só imprime a versão depois de uma marca; o `markitdown` pelo mesmo teste do hook, sem rodar o programa). `versao_minima`, `instalar` e a `nota` do `faster-whisper` (a versão do PyAV) vêm de uma tabela fixa do script; da máquina vem só a versão detectada, e só se estiver no formato `^[0-9][0-9A-Za-z.+-]{0,24}$` (senão `null`). O `restaurar` mostra a que falta como passo da pessoa, no fim do plano, com o `instalar` da tabela (nunca o do arquivo); para saber se ela falta, ele (também o `--so-plano`, antes do "sim") roda as sondas fixas das que o arquivo cita.
+- **Listas declaradas pela pessoa**, por execução do `registrar`: `--conectores=a,b`, `--plugins-da-conta=a,b` e `--grupos=A,B` (o plugin não lê isso do disco; a skill pergunta e monta a linha). Conectores e plugins: letras minúsculas, números e hífen, até 32 (o provedor; e-mail não passa, e o nome é o que a pessoa digitou); grupos: até 40 caracteres de letras, números, espaço, `·`, `.` e `-`; até 40 itens. Um item fora do padrão **recusa a linha inteira** (`lista-recusada`), sem gravar nada e sem repetir o item. Sem a opção, o `registrar` mantém a lista que já estava no mapa (revalidada; a que não passa sai, com aviso); a opção vazia (`--grupos=`) grava a lista vazia, apagando a anterior. O `restaurar` as mostra só em `passos_da_pessoa`; nunca conecta, instala nem cria a partir delas.
+
+### Mudado
+- **Servidor MCP sem `type` com `command` e `url` juntos** é ambíguo e recebe o tratamento de um tipo fora da lista: `desconhecido`, forma de servidor local (o comando pelas regras de sempre, sem a URL e sem o host), `precisa_ajuste: true`, e o `restaurar` recusa. Antes saía `http` e o comando sumia sem marca. Com `type` `http` ou `sse` explícito e `command` ou `args` junto, a forma segue remota (o comando e os argumentos não entram), agora com `precisa_ajuste: true`.
+- **`comando` em caminho portátil** com trecho `.` ou `..` (`${SEDE}/../x`) vira `<omitido>`.
+- **Textos**: o README diz o que o código faz com caminho de máquina (dentro da sede, `${SEDE}/...` ou relativo à sede; na pasta do usuário, `~/...`; fora, `<omitido>` ou sem origem) e o limite do comando; o `docs/ambiente.md` diz, na tabela, que a URL de catálogo git apaga o caminho todo quando um trecho tem cara de chave, que caractere invisível no nome do servidor, de variável e de cabeçalho e a pontuação no host são copiados como vieram, e o falso positivo conhecido da varredura (um host que é só uma palavra sensível seguida de porta, como `https://token:8443/mcp`, faz o `registrar` recusar). O passo do `restaurar` para servidor local diz que o campo `comando` pode estar `<omitido>`. A lista de passos da pessoa cita as seções novas.
+
+### Para quem já tinha mapa gravado
+- O formato segue `versao: 1`: as seções novas são opcionais e só informativas (nada nelas vira comando), e um `restaurar` antigo as ignora. O primeiro `registrar` mostra, uma vez, as tarefas e as ferramentas opcionais novas e "lista de passos da pessoa atualizada".
+
+## [1.4.0] - 2026-11-21
+
+**Argumentos de servidor MCP fora do mapa por padrão.** A mascaragem de argumentos do `/intoca:ambiente` falhava nos dois sentidos ao mesmo tempo: copiava formas simples de segredo (`servidor admin senha123`, `user:pass`, `--api-key --token-ABC123`) e escondia formas comuns e legítimas (o `--rm` do Docker, a origem do `uvx --from`); cada correção abria uma forma nova, porque o desenho decidia "o que parece segredo", um conjunto sem fronteira. E os argumentos não servem a nenhum passo automático: o `restaurar` nunca os lê. Por isso ela foi **desligada por padrão e isolada como BETA**, sem ser removida nem redesenhada.
+
+### Mudado
+- **O `registrar` não grava nenhum argumento de servidor MCP**, em forma nenhuma: fica só o número deles (`argumentos_omitidos`), e o servidor local com argumentos fica com `precisa_ajuste: true`. Desligada não quer dizer "sem máscara": nenhum argumento sai.
+- **O `comando` de um servidor local** só entra se for o nome simples de um programa (até 64 caracteres, só letra, número, `.`, `_`, `+` e `-`, sem espaço) ou um caminho portátil (`${SEDE}/...`, `~/...`); o nome simples, cada trecho do caminho portátil e o comando inteiro passam pela verificação de cara de chave; qualquer outro vira `<omitido>` (antes, uma linha de comando inteira virava `<definir>`). **Limite dito**: a verificação é de forma; um nome simples sem cara de chave passa mesmo que seja um segredo: curto (menos de 32 caracteres, como um de 18 letras e números), só de letras ou só de números (até 64), ou com ponto (`<chave>.exe`); e o caminho portátil mostra nomes de pastas da pessoa (`~/Documentos/cliente-x/prog.exe`).
+- **A URL de um servidor MCP remoto** guarda do caminho só estes trechos: `mcp`, `sse`, `http`, `api`, `rpc`, `stream`, `message`, `messages` e `v` seguido de 1 ou 2 dígitos (`/mcp`, `/v1/mcp`, `/api/v2/sse`); qualquer outro trecho vira `<omitido>` no lugar dele, mesmo o que tem cara de chave (24 caracteres ou mais, com letra e número: `/mcp/<chave>` sai `/mcp/<omitido>`), os trechos conhecidos ficam, e o servidor fica com `precisa_ajuste: true`. O `restaurar` só adiciona sozinho o servidor cuja URL foi gravada inteira; com um trecho omitido, o endereço é passo da pessoa, e o texto do plano diz isso. A URL de catálogo git não muda (lá, um trecho com cara de chave ainda apaga o caminho todo).
+- **O `tipo` de um servidor MCP**: o `tipo` passa por lista de permissão (`stdio`, `http`, `sse`), os que o Claude aceita. Outro valor (um texto qualquer, maiúsculo, um número) não é copiado: o mapa grava `desconhecido`, o servidor fica com `precisa_ajuste: true` e o `restaurar` recusa a entrada (nunca monta `claude mcp add` com ela). A forma segue o conteúdo: com `url` e sem `command`, a URL e os nomes de cabeçalhos; senão, o comando e os argumentos contados. Sem `type`, segue como antes (`http` com `url`, `stdio` sem).
+- **O que é copiado sem filtro**, nos dois modos: o nome do servidor, os nomes de variáveis e de cabeçalhos, e o host e a porta da URL de um servidor remoto (`https://tok3nabc.exemplo.test/mcp` sai igual). A varredura antes de gravar é uma heurística (padrões de chave e, se existir, o `gitleaks`), a última rede e não uma garantia; a pessoa confere o texto antes do "sim".
+- **O texto do `restaurar`** para o servidor local diz que os argumentos não ficam no mapa e que a pessoa os acrescenta pela documentação do servidor (ou pelo campo `argumentos`, se o mapa o tem: os mapas da 1.3.1 e os gerados com o BETA). O cabeçalho do arquivo e a mensagem final do `registrar` dizem o mesmo.
+- **A skill e o `docs/ambiente.md`** perdem o parágrafo de cerca de 16 mil caracteres das regras da mascaragem (o da skill entrava no contexto do modelo a cada uso do comando) e ganham um curto. As regras e os limites foram para `docs/ambiente-argumentos-beta.md`, que a skill só lê quando a pessoa pede os argumentos.
+
+### Adicionado
+- **Opção BETA `--argumentos-beta`** do `registrar`, **por execução** (não fica valendo para as próximas execuções; o cabeçalho do arquivo registra que aquele mapa foi gerado com ela): grava os argumentos pela mascaragem de antes, **sem mudança na lógica**, que mora agora num módulo próprio (`scripts/ambiente-argumentos-beta.mjs`) e só é importado com a opção. O `comando` e a URL não voltam ao que eram: nos dois modos passam pelas regras novas acima (`<omitido>` e lista de permissão); só os argumentos usam a mascaragem de antes. Antes do "sim", a saída traz o `aviso_beta`: é BETA, não foi totalmente testada, e os limites conhecidos (palavra solta, `user:pass`, opção sensível seguida de outra opção, `pacote@versão` com segredo em minúsculas no lugar do nome, trecho curto de caminho de URL). A varredura (padrões de chave e `gitleaks`) continua como rede nos dois modos. Os testes da mascaragem continuam rodando, contra o módulo isolado.
+
+### Para quem já tinha mapa gravado
+- O próximo `registrar` mostra "servidor MCP mudou" nos servidores locais, uma vez, porque os argumentos saem; depois fica estável. O mapa antigo, com argumentos, continua válido para o `restaurar` (o formato não muda: `versao: 1`). O histórico do Git guarda o que já foi gravado, que passou pela mascaragem e pela varredura daquela versão; ele não é reescrito.
+
+## [1.3.1] - 2026-11-21
+
+Acabamento da skill `conferir` da 1.3.0: o texto passa a dizer só o que o pacote sustenta, o verificador enxerga mais, e entram um sinal de alerta e um teto de fontes. **Um hook muda, só neste ponto:** o `chat-trocado` (veja "Corrigido"), e, por ele, o texto que vai ao Consultor. A mascaragem, o `/intoca:ambiente` e os outros hooks não mudam.
+
+### Mudado
+- **Privacidade em duas listas** (`docs/conferir.md` e README): **garantido pela estrutura** (o assistente só tem `Read`, `Grep`, `Glob`, `WebFetch` e `WebSearch`: sem escrita e sem execução locais; a rede segue aberta, e o `WebFetch` abre o endereço que recebe) e **regra de texto, o modelo pode errar** (o pedido de leitura levar só o link e a pergunta, não pôr dado da pessoa em busca, não cumprir ordem achada no conteúdo, esperar o "sim", o teto de fontes). O doc deixa de chamar regra de texto de "o que o pacote sustenta". A 1.3.0 dizia que o assistente não tinha ferramenta "de envio" e que não consegue preencher formulário; isso era mais do que o pacote sustenta, e a frase certa é a de cima.
+- **Passo do vídeo, limite dito na própria skill**: gerar os arquivos do `watch-video` é do chat, então o que a ferramenta imprimir passa pelo chat; "não ler a saída" é regra de texto, não trava.
+- **README**: o chat só roda o `watch-video` para gerar arquivos numa pasta temporária fora do repositório e repassa o caminho; quem lê é o assistente (antes a frase dava a entender que o chat também lia a transcrição e os quadros).
+- **Menções à sede por sentido, não só por palavra**: o verificador agora também reprova, sem negação (`não`, `nunca`, `sem`) antes na mesma frase, os sinônimos manifesto, mapa do ambiente, `diretoria/`, `fila.md`, regimento, memorando, `ops/`, cartas, "arquivos da sede" e "dados da sede". **Limite que resta, dito no doc:** o teste confere palavras, não sentido; quem escreve a próxima versão do texto precisa ler a frase.
+
+### Adicionado
+- **Sinal de alerta 12: patrocínio ou pedido de apoio financeiro** ("me apoie no Pix", "seja membro", banner de patrocínio). É um sinal a relatar, **não** um veredito `evitar` sozinho. A lista fixa passa de 11 para 12 sinais, e a página hostil de teste ganha uma linha com ele.
+- **Teto de 6 fontes por conferência**, uma instrução ao modelo (regra de texto, sem trava; o modelo pode não cumprir). Contam como fonte o link, cada página ou repositório aberto e a pasta do `watch-video` (uma); uma busca não conta, mas cada resultado aberto conta. O que passar disso deve sair NÃO CONFERIDO.
+
+### Corrigido
+- **Falso aviso de "chat trocado"**: o relatório que um assistente devolve ao chat chega como `<agent-message>` e não é pedido da pessoa; uma palavra comum que também é nome de projeto dentro dele (por exemplo "pessoal") fazia o aviso dizer "o pedido cita pessoal". O `chat-trocado` agora ignora esse bloco (como já ignora o texto colado e a mensagem entre chats) ao procurar projeto citado e ao contar insistência; o que a pessoa digita fora dele segue avisando. **Efeito no Consultor**, que roda no mesmo processo e lê o texto da pessoa: uma dica que só casava com texto dentro de `<agent-message>` deixa de disparar, e um prompt que é só o relatório não gera dica. O Vigia (segredo no prompt) e o silêncio por comando de barra ou arquivo de OS continuam lendo o prompt inteiro. O lembrete de foco da OS continua saindo num prompt que é só o relatório. Os outros hooks não mudam.
+- O teste do pacote não achava o binário do `claude` do app (a pasta passou a ser `Claude-Data/<pasta>/claude-code/<versão>/<hash>`), e o caso do `claude plugin validate` saía PULADO. O localizador varre a pasta nova, sem nome fixo e sem caminho de máquina, e escolhe a versão mais nova.
+
 ## [1.3.0] - 2026-11-21
 
 Conferir uma dica a partir de um link: uma skill nova, um assistente de leitura novo e um texto de apoio. **Só leitura**: nada é instalado, gravado ou encaminhado sem o "sim". Hooks, a mascaragem e o `restaurar` do `/intoca:ambiente` não mudam.

@@ -2,8 +2,7 @@
 
 Texto de apoio do `/intoca:comecar`. Explica; os únicos comandos são os de instalar o Git (que o Claude roda com a sua autorização, ou que você
 digita, se preferir) e os da seção fechada no fim.
-**Nesta versão do plugin o envio ao GitHub ainda não está ligado:** ele chega junto com a conferência
-automática de segredos que roda antes do primeiro envio. O Claude instala programas com a sua autorização, mas nunca cria
+**O plugin ainda não faz o envio ao GitHub**, nem a conferência automática de segredos antes de um envio. O Claude instala programas com a sua autorização, mas nunca cria
 conta nem digita senha ou código por você.
 
 ## O que são
@@ -22,12 +21,12 @@ Você não precisa dele para começar, mas ele traz seis ganhos, todos em lingua
 - **Voltar atrás.** O Git guarda cada versão de cada arquivo. Errou, ou o Claude mudou o que não devia: dá para ver o que mudou e
   recuperar uma versão anterior, como o "histórico de versões" de um documento, mas para a pasta inteira. Só voltam as versões que
   foram registradas; o histórico começa quando alguém passa a registrar.
-- **Cópia de segurança e dois computadores.** Com uma conta no GitHub (o cofre online), a sede e os projetos terão uma cópia fora do
-  computador e poderão ser retomados em outra máquina (quando o envio chegar, numa versão seguinte).
+- **Cópia de segurança e dois computadores.** Com uma conta no GitHub (o cofre online), a sede e os projetos podem ter uma cópia fora do
+  computador e ser retomados em outra máquina. O plugin ainda não faz esse envio: ele fica com você e com o app.
 - **Cada tarefa na sua mesa.** O app dá a cada tarefa entregue à IA uma cópia da pasta só para ela, para duas tarefas no mesmo projeto não
   se atropelarem. Isso só existe quando a pasta do projeto tem histórico (é um repositório, como definido acima).
-- **Conferência de segredos antes do envio.** Quando o envio ao GitHub chegar, o plugin confere senhas e chaves antes de qualquer cópia
-  sair do computador.
+- **Conferência de segredos antes do envio.** Com o histórico, dá para conferir senhas e chaves antes de qualquer cópia sair do
+  computador. O plugin ainda não faz essa conferência automática; hoje vale a regra de o `.env` ficar fora do Git.
 - **Trabalho com outra pessoa.** Quem você convidar vê o mesmo histórico e as mesmas regras.
 - **Passagem entre chats.** O que ficou registrado (fila, ordens, relatórios) é o que um chat novo lê para continuar de onde o outro parou.
 
@@ -37,7 +36,7 @@ Você não precisa dele para começar, mas ele traz seis ganhos, todos em lingua
 pastas comuns e o `.env` fora do que se compartilha. **Não funciona**, e a lista é esta:
 
 1. **Voltar atrás por versão.** Sobra a lixeira do sistema e as cópias que você mesmo fizer.
-2. **Cópia de segurança pelo GitHub e dois computadores** (quando o envio chegar). A cópia fica por sua conta (a nuvem de arquivos do seu computador, por exemplo).
+2. **Cópia de segurança pelo GitHub e dois computadores.** A cópia fica por sua conta (a nuvem de arquivos do seu computador, por exemplo).
 3. **Executor em cópia isolada.** Cada tarefa trabalha na própria pasta do projeto; dois pedidos ao mesmo tempo no mesmo projeto podem
    sobrescrever um ao outro. Por isso, sem Git, dê um pedido de cada vez a cada projeto.
 4. **A sala animada** (a versão do painel com escritório desenhado, opcional), que precisa do Git para ser baixada. A InToca Sala clássica funciona sem ele.
@@ -66,8 +65,8 @@ que o Claude instala do mesmo jeito, com o seu "sim": no Windows, `winget instal
 `sudo apt install -y nodejs npm`, ou o instalador de `https://nodejs.org`.
 
 **Conta no GitHub** (só se quiser o cofre online): crie em `https://github.com/signup`; é gratuita. Guarde o e-mail de recuperação, ative
-a verificação em duas etapas (um segundo código, no celular, ao entrar) e deixe os repositórios privados. A senha e o código são só seus. A conta só passa a ser usada quando o
-envio ao GitHub for ligado, numa versão seguinte.
+a verificação em duas etapas (um segundo código, no celular, ao entrar) e deixe os repositórios privados. A senha e o código são só seus. O plugin ainda não
+usa a conta: ele não faz o envio ao GitHub.
 
 ## O que vai e o que não vai
 
@@ -132,11 +131,17 @@ ignorado pela sede. O manifesto (`sede.yaml`) é a camada local e pode ter camin
 fica fora do que se compartilha com terceiros. Segredos fora do Git; nenhum `--no-verify`.
 
 <!-- fechado-ate-varredura-de-segredos -->
-## Passos do primeiro envio (ainda não ligados)
+## Passos do primeiro envio (o plugin ainda não os faz)
 
-Esta seção está **fechada**: o texto existe para a versão que traz a conferência de segredos, mas o plugin não
-o oferece nem o executa, e nenhum chat deve conduzir estes passos até lá. Quando abrir, a ordem será: instalar o
+Esta seção está **fechada**: o texto existe só como referência; o plugin não faz a conferência de segredos, não
+oferece nem executa estes passos, e nenhum chat deve conduzi-los. A ordem seria: instalar o
 Git e o GitHub CLI; `git init` na pasta; rodar a varredura de segredos; `git add` e `git commit` do que passou;
 `gh auth login` (feito pela própria pessoa, no navegador); `gh repo create` com a opção de repositório privado; e
 `git push`. A conta, a senha e o código de verificação são sempre digitados pela pessoa.
+
+Regras de perguntar do envio (desde a 1.8.1 o porteiro não decide nenhum `git push`; sem decisão dele, o app pode
+perguntar ou aprovar sozinho, conforme o modo e as suas regras): para ter certeza da pergunta, ponha
+`Bash(git push*)` e `PowerShell(git push*)` na lista `ask` das suas configurações. Os modelos de permissão do plugin
+(o arquivo que o `/intoca:rigor` grava nas pastas da sede) já trazem as duas, no arquivo gravado a partir da 1.12.0; numa
+pasta que já tinha o arquivo, o `/intoca:rigor` as mostra como faltando, e você as acrescenta.
 <!-- /fechado-ate-varredura-de-segredos -->

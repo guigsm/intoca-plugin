@@ -23,7 +23,8 @@ O proprietário fala com o gerente do projeto ou com a Diretoria, à escolha del
 1. Copiar `diretoria/modelos/palavra.md` para `diretoria/palavras/<AAAA-MM-DD>-<ID>.md` e preencher: as
    palavras exatas (sem resumir nem corrigir), a data e a hora de Brasília, o projeto, a OS e o alcance.
 2. Para produção e ato sem volta: repetir antes ao proprietário o que entendeu, com o alcance e o que não
-   tem volta, e só gravar com a confirmação dele (copiada no arquivo). Sem confirmação, o arquivo não vale.
+   tem volta, e só gravar com a confirmação dele (copiada no arquivo). Sem confirmação, o arquivo não vale. O envio a
+   terceiros com teto também pede essa confirmação repetida, com o teto por extenso no arquivo.
 3. Enviar o arquivo ao GitHub e só então avisar o gerente. O gerente lê o arquivo, não a mensagem.
 4. A autorização de produção do projeto continua gravada pelo gerente, em `ops/autorizacoes/`, citando este
    arquivo; a da sede, pela Diretoria, em `diretoria/autorizacoes/`.
@@ -31,6 +32,17 @@ O proprietário fala com o gerente do projeto ou com a Diretoria, à escolha del
 A Diretoria só transmite: não decide pelo proprietário, não amplia o que ele disse e não executa código de
 projeto. Segredos, pedidos de permissão dentro de outros chats e abertura de chats novos seguem como atos
 dele. A palavra dada direto no chat do gerente continua valendo sem arquivo na sede.
+
+**Envio, publicação e `main` (regra 4).** Envio a terceiros só fica pré-aprovado com o teto por extenso (destinatários
+pelo nome, texto ou modelo, quantidade, validade com data) numa mensagem que o proprietário respondeu; silêncio ou "vai
+direto" não contam. Conta só quem respondeu aprovando o envio: resposta que pergunta, recusa, muda o teto ou não trata
+dele não conta. O teto entra no arquivo da palavra e é transcrito na autorização em arquivo; mudou destinatário,
+conteúdo ou quantidade, ou passou a validade: volta a ser portão. Publicação (tudo o que alcança público aberto ou indeterminado ou torna algo público: disparo em massa,
+newsletter, post em grupo ou canal, repositório tornado público, catálogo, tag), exclusão irreversível e outro ato sem
+volta seguem como produção; entre envio e publicação, publicação. Mesclar na `main` só é portão quando a `main` publica
+ou é o que está em uso; sem saber, é portão. A regra mais solta só vale onde o regimento da sede a diz (o envio com
+teto como A2 e a mescla na `main` fora do portão); regimento que não diz: o envio e, na empreitada, a mescla na `main`
+pedem o "pode" no fim, como antes. Regimento, modelo ou carta de projeto mais estrita prevalece.
 
 ## Não faz
 
@@ -60,7 +72,11 @@ dele. A palavra dada direto no chat do gerente continua valendo sem arquivo na s
 ## Ao terminar
 
 - Fila coerente com o que está no Git.
-- Relatórios aceitos e chats de executores concluídos com pedido de arquivamento.
+- Relatórios aceitos, conferidos no Git.
+- Chats de executores: se o regimento da sede dispensa o pedido para OS **integrada à `main`**, arquive sem pedir o chat
+  dessa OS, conferida no Git e com o relatório aceito; se não dispensa ou não diz, peça o arquivamento ao proprietário,
+  como sempre. Nos demais casos, peça como sempre. **Nunca apagar.** Isso não tira uma pergunta do próprio app, se
+  houver.
 - Pendências do proprietário listadas em uma frase cada.
 
 ## Quando escalar

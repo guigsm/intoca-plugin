@@ -62,7 +62,7 @@ aviso (quase sempre é código). O que o hook **faz e não faz**:
 - **Só avisa.** Não bloqueia, não pergunta, não troca a leitura, não converte e **nunca roda o `markitdown`**. A leitura segue como o chat pediu.
 - **Em toda leitura de documento**, não uma vez por sessão: o hook não guarda estado entre chamadas, e a frase é curta.
 - **Cala** sem a ferramenta (variável ausente, apontando para arquivo que não existe, para pasta ou para texto que não é um caminho, e nenhum
-  executável `markitdown` nas pastas absolutas do `PATH`).
+  executável `markitdown` nas pastas absolutas do `PATH` que contam: no Windows, só as da unidade do sistema, abaixo).
 - **Vem depois** das regras de negar: a leitura de `.env` (inclusive `.env.pdf`) segue negada e sem aviso.
 - **Cala na lista de segredo do hook, em `.out` e na heurística de nome**, porque o aviso manda copiar o documento convertido para uma pasta
   temporária e isso não se faz com o que é protegido. Não avisa quando o caminho (como veio e resolvido contra a pasta do chat) (1) cai na lista de
@@ -75,13 +75,21 @@ aviso (quase sempre é código). O que o hook **faz e não faz**:
     **não** (a palavra não é inteira) e avisam.
   - **O que ainda avisa:** nomes de segredo sem essas palavras, por exemplo `vault.xlsx` ou `acessos.pdf`, ou uma pasta chamada de outro jeito. A
     lista de segredo e a heurística não são um cofre: leia segredo só como a regra 6 manda.
-  - **O hook decide só pelo texto do caminho**: não resolve link, junção, nome curto 8.3 nem unidade mapeada, e não consulta o disco do arquivo
-    lido (olhar caminho de rede ou unidade mapeada pode esperar a rede além dos 5 s do hook). **Limite dito:** um link ou junção que aponte para
+  - **O hook decide só pelo texto do caminho do arquivo lido**: não resolve link, junção, nome curto 8.3 nem unidade mapeada, e não consulta o
+    disco desse arquivo (olhar caminho de rede ou unidade mapeada pode esperar a rede além dos 5 s do hook). Quem olha o disco é só a procura da
+    ferramenta (a variável e as pastas do `PATH`, abaixo). **Limite dito:** um link ou junção que aponte para
     dentro de `.out`, ou o nome curto 8.3 de um arquivo de segredo, não é visto e o aviso sai. Um caminho de rede (`\\servidor\...`, `//servidor/...`)
     recebe o aviso (ou o silêncio) pelo mesmo texto, sem tocar a rede.
   - A ferramenta é conferida **antes** do caminho: sem o `markitdown` na máquina, o hook não faz mais nada com o arquivo lido.
 - **Caminho de rede não conta como ferramenta**: variável ou pasta do `PATH` que comece com `\\` ou `//` (UNC) é ignorada antes de olhar o disco,
   para o hook não esperar a rede.
+- **No Windows, o `PATH` só conta na unidade do sistema** (a variável `SystemDrive`, normalmente `C:`; sem ela, `C:`). Uma pasta do `PATH` em
+  outra letra de unidade ou sem letra (`\ferramentas`) é pulada **sem olhar o disco**: pelo texto não dá para saber se a letra é uma unidade
+  mapeada, e uma unidade mapeada fora do ar faria o hook esperar a rede além do tempo dele. O aviso **cala quando a ferramenta só está** numa
+  dessas pastas. Com o `markitdown` instalado em outra unidade, aponte a variável `INTOCA_MARKITDOWN` para ele: a variável vale em qualquer unidade
+  (é escolha sua; aponte para uma unidade local). O que cala é só o aviso: o "negar" vem antes da procura e não espera por ela, e o hook só
+  "pergunta" a comando de shell, que não passa por esta procura. O mapa do `/intoca:ambiente` (`registrar`) continua procurando em todas as
+  unidades. **Resíduo:** a variável apontando para uma unidade mapeada fora do ar ainda pode estourar o tempo do hook numa leitura de documento.
 - Não copia o nome do arquivo nem o valor da variável para o aviso: só o nome da variável e o comando genérico.
 - Como a ferramenta é achada: (1) a variável `INTOCA_MARKITDOWN`, com o **caminho completo** de um arquivo que existe e tem cara de executável
   (`.exe` ou `.cmd` no Windows; bit de execução nos outros sistemas); senão (2) um arquivo `markitdown` (`markitdown.exe` ou `markitdown.cmd` no

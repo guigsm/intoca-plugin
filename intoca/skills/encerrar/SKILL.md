@@ -14,14 +14,24 @@ Checklist de fim. Nada se declara pronto antes de passar por ele.
    trabalho ou vira pendência dita com clareza.
 3. **Commit ou integração.** Em repositório: commit com mensagem que diz o porquê, e integração
    conforme a carta do projeto. Nunca `--no-verify`. Fora de repositório: nada a commitar, dizer isso.
+   Mesclar na `main` só é portão quando a `main` publica ou é o que está em uso; sem saber, é portão.
+   Na empreitada, se o regimento da sede não diz que a mescla na `main` segue o plano, ela é portão. Na OS comum, a
+   mescla sem o "pode" só vale se o registro da triagem cita a prova de que a `main` não publica nem está em uso, ou a
+   resposta do proprietário; não achar arquivo de deploy não é prova.
+   Sendo portão, a mescla só acontece com a autorização do "pode" em arquivo, que cita o commit
+   conferido, mesmo que a OS mande; sem ela, parar antes da mescla e registrar que ela aguarda.
 4. **Produção.** Nenhuma publicação sem autorização em arquivo citada na OS (na sede,
-   `diretoria/autorizacoes`; no projeto, `ops/autorizacoes`). Sem o arquivo, parar na integração e
-   registrar que a publicação aguarda.
+   `diretoria/autorizacoes`; no projeto, `ops/autorizacoes`). Sem o arquivo, parar antes de publicar
+   (e antes da mescla, quando ela é portão) e registrar que a publicação aguarda.
 5. **Relatório.** Gravado pela skill `relatorio`, com a verdade sobre o que foi e o que não foi feito.
 6. **Fila.** Recurso liberado e estado da OS atualizado. Pendências com dono.
 7. **Aviso.** Se houver mensagem entre chats, uma linha a quem contratou. O arquivo vale mais que a mensagem.
-8. **Arquivamento.** Pedir a quem contratou que confira no Git e arquive o chat. O executor não
-   arquiva o próprio chat nem inicia nova tarefa por conta própria.
+8. **Arquivamento.** Pedir a quem contratou que confira no Git e arquive o chat. O executor não arquiva o
+   próprio chat nem inicia nova tarefa por conta própria. Quem contratou: se o regimento da sede dispensa o
+   pedido para OS **integrada à `main`**, arquiva sem pedir; se não dispensa ou não diz, pede ao
+   proprietário, como sempre. OS parada, recusada, com pendência aberta ou ainda não integrada: pede, como
+   sempre. **Nunca apagar.** Isso não tira uma pergunta do próprio app, se houver. Executor que é assistente
+   numa empreitada não tem chat a arquivar.
 
 ## Se algo falhar
 

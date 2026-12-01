@@ -135,6 +135,7 @@
     "ask": [
       "Read(//**/.env.*)",
       "Edit(//**/.env.*)",
+      "Bash(git push*)",
       "Bash(git push --delete*)",
       "Bash(git push *--delete*)",
       "Bash(git clean *)",
@@ -160,6 +161,7 @@
       "Bash(taskkill *)",
       "Bash(powershell *Register-ScheduledTask*)",
       "Bash(powershell *Remove-Item*)",
+      "PowerShell(git push*)",
       "PowerShell(git push --delete*)",
       "PowerShell(git push *--delete*)",
       "PowerShell(git clean *)",

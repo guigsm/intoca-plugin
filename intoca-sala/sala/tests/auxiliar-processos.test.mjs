@@ -408,3 +408,117 @@ test('INT-25 (item 4): raiz que saiu sem `ate` não fica sem janela: o filho nas
   assert.deepEqual(pids(lista, { raizes: [{ pid: 777, saiu: true, de: t0 }], desde: t0, proprio: 5 }), [780]);
 });
 
+
+// ---------- INT-26: o prazo conta depois da listagem; janela validada; limpeza que tenta de novo ----------
+
+const dorme = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const euNaLista = () => ({ pid: process.pid, ppid: 1, criado: Date.now() - 5000, cmd: 'node teste' });
+
+test('INT-26 (c): listagem mais lenta que o prazo ainda mata antes de contar o prazo (sem "sobraram vivos" falso)', () => {
+  const casa8 = mkdtempSync(join(tmpdir(), 'sala-aux-'));
+  const home = mkdtempSync(join(tmpdir(), 'sala-aux-home-')); // sem sala.json: não há Clássica real nesta prova
+  const filho = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', casa8], { stdio: 'ignore', windowsHide: true });
+  try {
+    assert.ok(esperarPid(filho), "o filho nasceu");
+    // A primeira listagem leva 400 ms e o prazo é de 100 ms: contar o prazo antes da listagem lançaria sem ter matado nada.
+    const listar = () => { dorme(400); return [euNaLista(), ...(pidVivo(filho.pid) ? [{ pid: filho.pid, ppid: 1, criado: Date.now(), cmd: `node -e x ${casa8}` }] : [])]; };
+    const encerrados = encerrarProcessosDe({ casa: casa8 }, { esperaMs: 100, listar, env: { ...process.env, INTOCA_HOME: home } });
+    assert.deepEqual(encerrados, [filho.pid]);
+    assert.equal(pidVivo(filho.pid), false, 'o órfão foi morto');
+  } finally {
+    filho.kill();
+    rmSync(casa8, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('INT-26 (c): com listagem lenta o kill vem antes de qualquer "sobraram vivos"; o que a listagem mostra sempre faz a limpeza lançar, depois de matar', () => {
+  const casa9 = mkdtempSync(join(tmpdir(), 'sala-aux-'));
+  const home = mkdtempSync(join(tmpdir(), 'sala-aux-home-'));
+  const filho = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', casa9], { stdio: 'ignore', windowsHide: true });
+  try {
+    // A listagem mostra o filho sempre, mesmo morto (PID que a listagem mostra e `pidVivo` nega); leva 300 ms e o prazo é de 100 ms.
+    // Com o prazo contado antes da listagem, lançaria na primeira volta, sem ter matado nada.
+    const listar = () => { dorme(300); return [euNaLista(), { pid: filho.pid, ppid: 1, criado: Date.now(), cmd: `node -e x ${casa9}` }]; };
+    assert.throws(() => encerrarProcessosDe({ casa: casa9 }, { esperaMs: 100, listar, env: { ...process.env, INTOCA_HOME: home } }), new RegExp(`sobraram vivos depois de 100 ms: ${filho.pid}`));
+    assert.equal(pidVivo(filho.pid), false, 'o kill foi tentado antes de desistir');
+  } finally {
+    filho.kill();
+    rmSync(casa9, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('INT-26 (c): teto absoluto: listagem que sempre devolve o mesmo PID, e leva mais que o prazo, lança "sobraram vivos" em vez de girar', () => {
+  const casa10 = mkdtempSync(join(tmpdir(), 'sala-aux-'));
+  const home = mkdtempSync(join(tmpdir(), 'sala-aux-home-'));
+  try {
+    const teimoso = { pid: 2_000_000_000, ppid: 1, criado: Date.now(), cmd: `node -e x ${casa10}` }; // PID que nunca existe: o kill falha e ele "segue vivo" na lista
+    let chamadas = 0;
+    const listar = () => { chamadas += 1; if (chamadas > 50) throw new Error('girou sem fim'); dorme(150); return [euNaLista(), teimoso]; }; // 150 ms por listagem > prazo de 100 ms: o prazo sozinho nunca vence
+    assert.throws(() => encerrarProcessosDe({ casa: casa10 }, { esperaMs: 100, listar, env: { ...process.env, INTOCA_HOME: home } }), /sobraram vivos depois de 100 ms: 2000000000/);
+    assert.ok(chamadas <= 10, `terminou em poucas voltas (${chamadas} listagens)`);
+  } finally {
+    rmSync(casa10, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+/** Espera o processo filho ter PID (spawn assíncrono no Node já dá o PID de imediato; é só proteção). */
+function esperarPid(filho) { return Number.isInteger(filho.pid) && filho.pid > 0; }
+
+test('INT-26 (a): `ate` ou `de` que não é número finito lançam erro em `selecionar` (NaN deixaria a janela passar qualquer filho)', () => {
+  const lista = [
+    { pid: 5, ppid: 1, criado: t0 - 60_000, cmd: 'node --test sala/tests/lancador.test.mjs' },
+    { pid: 781, ppid: 777, criado: t0 + 60_000, cmd: 'node C:/x/sala/lancador/inicio.mjs --vigia' }, // nasceu depois do teto: de outro dono do PID
+  ];
+  const com = (extra) => () => selecionar(lista, { raizes: [{ pid: 777, saiu: true, de: t0, ...extra }], desde: t0, proprio: 5 });
+  assert.throws(com({ ate: NaN }), /`ate` inválido/, 'ate NaN');
+  assert.throws(com({ ate: '90000' }), /`ate` inválido/, 'ate texto');
+  assert.throws(com({ ate: Infinity }), /`ate` inválido/, 'ate infinito');
+  assert.throws(() => selecionar(lista, { raizes: [{ pid: 777, saiu: true, de: NaN, ate: t0 + 500 }], desde: t0, proprio: 5 }), /`de` inválido/, 'de NaN');
+  assert.throws(() => selecionar(lista, { raizes: [{ pid: 777, saiu: true, de: '1', ate: t0 + 500 }], desde: t0, proprio: 5 }), /`de` inválido/, 'de texto');
+  // Controle: com números finitos o teto vale e o filho tardio fica de fora; `ate` ausente continua aceito (o teto basta).
+  assert.deepEqual(pids(lista, { raizes: [{ pid: 777, saiu: true, de: t0, ate: t0 + 500 }], desde: t0, proprio: 5 }), []);
+  assert.deepEqual(pids(lista, { raizes: [{ pid: 777, saiu: true, de: t0 }], desde: t0, proprio: 5 }), []);
+});
+
+test('INT-26 (c): guarda.raiz sem `saiu` guarda a hora de criação de quem está vivo e valida as horas da raiz viva; se o PID não aparece, cai na janela com teto', () => {
+  const chamadas = [];
+  const guarda = guardar({ casa: join(tmpdir(), 'sala-int26-sem-saiu') }, { limpar: (o) => { chamadas.push(o); return []; } });
+  try {
+    const de = Date.now() - 500;
+    guarda.raiz(process.pid, { de });
+    const viva = guarda.opcoes.raizes[0];
+    assert.equal(viva.pid, process.pid);
+    assert.ok(viva.criado > 0 && viva.saiu === undefined, 'raiz viva: { pid, criado }, sem janela');
+    guarda.raiz(2_000_000_000, { de }); // PID que não existe na listagem: tratado como hook que já saiu
+    const ausente = guarda.opcoes.raizes[1];
+    assert.equal(ausente.saiu, true);
+    assert.ok(ausente.ate >= de && ausente.ate - ausente.de <= TETO_JANELA_HOOK_MS, 'janela de `de` até agora, limitada ao teto');
+    // A validação das horas vale também para a raiz viva (sem `saiu`), que não tem janela: `ate` NaN lança, não é ignorado.
+    assert.throws(() => selecionar([euNaLista()], { raizes: [{ pid: process.pid, criado: viva.criado, ate: NaN }] }), /`ate` inválido/);
+    // A guarda entrega as raízes registradas à limpeza (a que roda ao sair ou em `encerrar`).
+    guarda.encerrar();
+    assert.equal(chamadas.length, 1);
+    assert.deepEqual(chamadas[0].raizes.map((r) => r.pid), [process.pid, 2_000_000_000]);
+  } finally {
+    if (!chamadas.length) guarda.encerrar();
+  }
+});
+
+test('INT-26 (e): se a limpeza lança, guarda.encerrar mantém os ouvintes de saída para tentar de novo; só os tira depois do sucesso', () => {
+  const antes = process.listenerCount('exit');
+  let chamadas = 0;
+  const limpar = () => { chamadas += 1; if (chamadas === 1) throw new Error('listagem falhou'); return ['ok']; };
+  const guarda = guardar({ casa: join(tmpdir(), 'sala-int26-religar') }, { limpar });
+  try {
+    assert.equal(process.listenerCount('exit'), antes + 1, 'a guarda liga o ouvinte de saída');
+    assert.throws(() => guarda.encerrar(), /listagem falhou/);
+    assert.equal(process.listenerCount('exit'), antes + 1, 'a limpeza falhou: o ouvinte continua, e a saída do processo tenta de novo');
+    assert.deepEqual(guarda.encerrar(), ['ok'], 'a segunda tentativa funciona');
+    assert.equal(process.listenerCount('exit'), antes, 'só depois do sucesso os ouvintes saem');
+  } finally {
+    if (process.listenerCount('exit') > antes) { try { guarda.encerrar(); } catch { /* já tentou */ } }
+  }
+});

@@ -1,7 +1,8 @@
 # <projeto> · carta do projeto (app)
 
 Leia antes: `<sede>/AGENTS.md` (regimento) e `<sede>/WORKSPACE.md` (mapa). Esta carta só
-especializa o regimento para este projeto; onde divergir, vale o regimento.
+especializa o regimento para este projeto: pode ser mais estrita que ele, nunca mais solta; onde for mais
+estrita, vale a carta; em qualquer outra divergência, o regimento.
 
 ## O que é
 
@@ -35,6 +36,8 @@ livre.
   citado na OS.
 - **Executor · <PREFIXO>-NN tema:** uma OS, um recurso; entrega, relatório e arquivamento.
 - **Assistentes** (revisor, auditor, pesquisador): só leitura, chamados por um chat.
+  Única exceção: dentro de uma empreitada aprovada, o assistente de uma OS escreve e faz commit, só na worktree
+  que a ordem indicar.
 
 ## Níveis e modelos
 

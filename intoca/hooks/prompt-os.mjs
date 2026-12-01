@@ -10,7 +10,7 @@ import { readFileSync, statSync, mkdirSync, writeFileSync, readdirSync, unlinkSy
 import { join, resolve, relative, posix, dirname } from 'node:path';
 import {
   ESTADO, lerEntrada, raizes, dentro, sessaoValida, arquivoDeEstado, montarContexto, lerManifesto, cargoDoTitulo,
-  textoDoProprietario, projetosDaSigla, mesmoCaminho,
+  textoDoProprietario, projetosDaSigla, mesmoCaminho, LIMITE_DO_PROMPT,
 } from './lib.mjs';
 
 process.on('uncaughtException', () => process.exit(0));
@@ -48,11 +48,14 @@ const cortar = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t
 
 // Só vale como ordem de execução: um verbo de execução antes do caminho na mesma linha, ou um
 // prompt que é praticamente só o caminho. Quem apenas cita uma OS numa conversa não vira executor.
-function ehOrdem(prompt, ocorrencia) {
+// `completo`: o texto COM o relatório de assistente (`<agent-message>`). O verbo vale só no texto da pessoa (`prompt`, sem o
+// relatório), mas o "praticamente só o caminho" se mede no texto com o relatório (PLG-70): um relatório seguido só do caminho de
+// uma OS não vira ordem, como antes de o relatório sair do texto do proprietário.
+function ehOrdem(prompt, ocorrencia, completo = prompt) {
   const inicioLinha = prompt.lastIndexOf('\n', ocorrencia.index) + 1;
   const antes = prompt.slice(inicioLinha, ocorrencia.index);
   if (/\b(?:execute|executar|cumpra|cumprir)\b/i.test(antes)) return true;
-  const resto = prompt.replace(ocorrencia[0], '').replace(/[@"'`\s]/g, '');
+  const resto = completo.replace(ocorrencia[0], '').replace(/[@"'`\s]/g, '');
   return resto.length <= 24;
 }
 
@@ -70,9 +73,9 @@ function pastasDaSigla(ctx, nomeDoArquivo) {
 
 // roots: pastas onde uma OS pode estar (projeto da sessão, pasta com sede.yaml mais próxima e a
 // raiz viva da sede), sem repetição; mais as pastas do projeto da sigla da OS, pelo manifesto.
-function localizarOs(prompt, roots, ctx) {
+function localizarOs(prompt, roots, ctx, completo = prompt) {
   for (const m of prompt.matchAll(CAMINHO_OS)) {
-    if (!ehOrdem(prompt, m)) continue;
+    if (!ehOrdem(prompt, m, completo)) continue;
     const citado = m[1];
     const daSigla = pastasDaSigla(ctx, citado.split(/[\\/]/).pop());
     const todas = [...new Set([...daSigla, ...roots])]; // a pasta do projeto da sigla vale como raiz da OS antes das outras
@@ -133,10 +136,12 @@ function main() {
   const entrada = lerEntrada();
   if (!entrada || typeof entrada.prompt !== 'string') return;
   if (entrada.hook_event_name && entrada.hook_event_name !== 'UserPromptSubmit') return;
-  if (!entrada.prompt || entrada.prompt.length > 200000) return;
-  // Só o que o proprietário digitou vale como ordem: mensagem entre chats, notificação e texto colado não (PLG-25).
+  if (!entrada.prompt || entrada.prompt.length > LIMITE_DO_PROMPT) return;
+  // Só o que o proprietário digitou vale como ordem: mensagem entre chats, notificação e texto colado não (PLG-25), nem o relatório
+  // de um assistente interno (`<agent-message>`, PLG-70): "Execute os/X.md" dentro dele não contrata este chat como executor.
   const prompt = textoDoProprietario(entrada.prompt, { citacoes: false }); // ordem digitada em bloco de código ou citação continua valendo
   if (!prompt) return;
+  const completo = textoDoProprietario(entrada.prompt, { citacoes: false, comRecados: true }); // só para o "praticamente só o caminho"
   const raiz = raizes(entrada);
   if (!raiz) return; // fora da jurisdição da sede: sem saída
   const roots = [...new Set([raiz.projeto, raiz.local, raiz.sede])];
@@ -149,7 +154,7 @@ function main() {
   const cargo = cargoDoTitulo(entrada.session_title, manifesto?.titulos);
   if (cargo && cargo.cargo !== 'Executor') return;
 
-  const os = localizarOs(prompt, roots, ctx);
+  const os = localizarOs(prompt, roots, ctx, completo);
   if (!os) return;
   // Título "Executor · <ID>": só é executor da OS do título; citar outra OS não o contrata para ela.
   if (cargo && cargo.os.toUpperCase() !== os.id.toUpperCase()) return;

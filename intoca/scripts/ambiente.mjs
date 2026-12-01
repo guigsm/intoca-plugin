@@ -1,24 +1,30 @@
 #!/usr/bin/env node
 // O mapa do ambiente do Claude (PLG-34). Node, sem dependência.
 //
-// Uso:  node ambiente.mjs registrar [--confirmado] [--sede=<pasta>] [--saida=<arquivo>] [--maquina=<apelido>]
+// Uso:  node ambiente.mjs registrar [--confirmado] [--sede=<pasta>] [--saida=<arquivo>] [--maquina=<apelido>] [--argumentos-beta]
+//                                  [--conectores=a,b] [--plugins-da-conta=a,b] [--grupos=A,B] [--horarios=<id>=<cron>;<id>=<cron>]
 //       node ambiente.mjs restaurar [--so-plano] [--confirmado --plano=<plano_hash>] [--sede=<pasta>] [--arquivo=<ambiente.yaml>]
 // Saída: um JSON no stdout. Código 0 sem erros, 1 com erros.
 // `--saida` e `--arquivo` só aceitam um arquivo chamado `ambiente.yaml`, dentro da sede ou de uma pasta temporária (sem `..`, e depois de resolver os links); são para teste e prova.
 //
 // registrar  LÊ a pasta do Claude (plugins, catálogos, configurações), as ferramentas do sistema e grava só o
 //            `<sede>/diretoria/ambiente.yaml`: o mínimo para refazer o ambiente. Mostra o que mudou em relação ao arquivo
-//            anterior e só grava com `--confirmado` (o "sim" da pessoa). O que o código GARANTE por estrutura (ver `argumentosDoMcp`): valores
-//            de `env` e de cabeçalho nunca entram (só os nomes), em qualquer forma da opção (`-e NOME=v`, `-eNOME=v`, `-e=NOME=v`, `-HNome:v`...);
-//            de todo `nome=valor` fica só o nome; JSON só com as chaves; URL sem usuário, senha e parâmetros; o valor depois de qualquer opção que
-//            não seja bandeira conhecida sem valor vira `<definir>` (na dúvida, esconde), salvo opção segura ou recurso claro, também depois de
-//            um `--` e para opção que começa com dígito, `_`, letra não ASCII ou `/`; argumento solto com espaço some; caminho de máquina nunca
-//            entra. O que NÃO garante: uma palavra solta sem opção na frente, sem espaço, sem `=` e sem chave sensível (`user:pass`, `X-Api:y`) é
-//            copiada, e um trecho de caminho de URL só some com 24 caracteres ou mais; só a varredura heurística pode pegar o resto, por isso
-//            a pessoa confere o diff antes do commit. Antes de gravar,
+//            anterior e só grava com `--confirmado` (o "sim" da pessoa). Por padrão (ver `servidorMcp`): valores de `env` e de cabeçalho nunca
+//            entram (só os nomes); NENHUM argumento de servidor MCP entra (só o número deles, em `argumentos_omitidos`); o `comando` só entra se for
+//            nome simples de programa ou caminho portátil; a URL de servidor remoto fica sem usuário, senha e parâmetros, e do caminho só ficam os trechos
+//            da lista de permissão `TRECHOS_DE_URL_PERMITIDOS` (o resto vira `<omitido>`); caminho de máquina nunca entra. Também entram, cada campo por lista de
+//            permissão (menos a descrição das tarefas: texto livre com filtro heurístico, ver `descricaoPermitida`): as tarefas agendadas (id e descrição;
+//            nunca o texto da tarefa), as ferramentas opcionais de uma tabela fixa (só se detectadas), as
+//            listas que a pessoa declara por execução (`--conectores`, `--plugins-da-conta`, `--grupos`; sem a opção, fica a lista que já estava no mapa) e o
+//            horário (cron, 5 campos) de cada tarefa, que a pessoa também declara por execução (`--horarios=<id>=<cron>;<id>=<cron>`; sem a opção, ficam os do mapa).
+//            `--argumentos-beta` (BETA, não totalmente testada, pedida a cada
+//            execução) grava os argumentos pela mascaragem do módulo `ambiente-argumentos-beta.mjs`, que só é importado com a opção e tem limites
+//            conhecidos (ver `docs/ambiente-argumentos-beta.md`). A pessoa confere o diff antes do commit. Antes de gravar,
 //            varre o próprio texto (o analisador do Vigia, padrões de chave e, se existir, o `gitleaks`); achado = recusa e diz só o
 //            NOME do campo. O nome da máquina é um apelido neutro (`maquina-` mais 4 letras de um hash), nunca o hostname.
-// restaurar  Lê o `ambiente.yaml`, compara com a máquina e monta o plano na ordem: ferramentas, catálogos, plugins, hooks, MCP.
+// restaurar  Lê o `ambiente.yaml`, compara com a máquina e monta o plano na ordem: ferramentas, catálogos, plugins, hooks, MCP, ferramentas
+//            opcionais e tarefas agendadas (estas duas, e as listas declaradas, só como passos da pessoa: o plugin nunca instala, conecta nem cria; o passo da
+//            tarefa traz o horário do arquivo, revalidado pelo mesmo padrão de 5 campos).
 //            O arquivo mora no Git e é tratado como hostil: cada item passa por um padrão estrito e o que não passa vira passo
 //            `recusada` (com o motivo), nunca comando. O que roda vem de tabelas fixas deste script (instalação das ferramentas,
 //            hooks conhecidos) e de valores validados (plugin `nome@catálogo`, catálogo `dono/nome` ou pasta DENTRO da sede,
@@ -33,20 +39,22 @@
 //
 // A pasta do Claude é a de CLAUDE_CONFIG_DIR (a mesma variável do Claude Code); sem ela, `<pasta do usuário>/.claude`. A pasta do
 // usuário é a de INTOCA_HOME (uso dos testes) ou a do sistema. Este script não grava em nenhuma delas.
-import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync, rmSync, mkdtempSync, realpathSync, statSync, lstatSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync, rmSync, mkdtempSync, realpathSync, statSync, lstatSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { hostname, tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pastaDoUsuario, acharSede, sedeIndicada } from '../hooks/lib.mjs';
+import { pastaDoUsuario, acharSede, sedeIndicada, markitdownDisponivel } from '../hooks/lib.mjs';
 import { pareceSegredo } from '../hooks/consultor.mjs';
 import { executar as executarSala } from './instalar-sala.mjs';
 
 export const VERSAO_DO_FORMATO = 1;
 const NOME_DO_ARQUIVO = 'ambiente.yaml';
 export const ARQUIVO_NA_SEDE = join('diretoria', NOME_DO_ARQUIVO);
-const MARCA_DEFINIR = '<definir>'; // no lugar de um valor que a pessoa precisa dar (nunca um segredo copiado)
+export const MARCA_DEFINIR = '<definir>'; // no lugar de um valor que a pessoa precisa dar (nunca um segredo copiado)
+export const MARCA_OMITIDO = '<omitido>'; // no lugar de um texto que não entra no mapa por padrão (o `comando` que não é nome simples, um trecho de caminho de URL)
+export const MODULO_BETA = './ambiente-argumentos-beta.mjs'; // a mascaragem de argumentos (BETA): só importada com `--argumentos-beta`
 const MARCA_SEDE = '${SEDE}';
 const ESCOPO_DO_USUARIO = 'user';
 const LIMITE_DO_ARQUIVO = 262144;
@@ -86,10 +94,12 @@ function rodarPrograma(comando, args, { cwd, tempo = 120000 } = {}) {
   return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '', erro: r.error ? (r.error.code ?? String(r.error.message)) : null };
 }
 
-const DEPS_PADRAO = { rodar: rodarPrograma, claude: null, sede: null, pastaDoClaude: null, casa: null, plataforma: null, agora: null, maquina: null, instalarSala: executarSala, limiteDeFonte: null };
+// `markitdown`: () => verdadeiro ou falso (`markitdownDisponivel` da lib: a variável INTOCA_MARKITDOWN ou o PATH em todas as unidades; só olha o
+// disco, não roda nada). Não é o teste do aviso do hook: no Windows o aviso só procura no PATH da unidade do sistema.
+const DEPS_PADRAO = { rodar: rodarPrograma, claude: null, sede: null, pastaDoClaude: null, casa: null, plataforma: null, agora: null, maquina: null, instalarSala: executarSala, limiteDeFonte: null, markitdown: null };
 
 const primeiraLinha = (t) => String(t ?? '').split(/\r?\n/).map((l) => l.trim()).find((l) => l !== '') ?? '';
-const ehObjeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+export const ehObjeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const lista = (v) => (Array.isArray(v) ? v : []);
 
 // ------------------------------------------------------------ YAML mínimo (só o que este arquivo usa)
@@ -239,7 +249,7 @@ const ehCaminhoPuro = (v) => INICIO_ABSOLUTO.test(v) && !/[{}",;=\u0000-\u001f]/
 // NUNCA sai. Valor que é só um caminho dentro da sede ou da pasta do usuário vira `${SEDE}/...` ou `~/...`; qualquer outro valor que contenha
 // um caminho de máquina em qualquer posição (JSON, lista, `a=b,c=<caminho>`) vira `<definir>` inteiro: não se tenta reescrever o texto.
 const VARIAVEL_DA_CASA = /^(?:\$HOME|\$\{HOME\}|%USERPROFILE%|%HOMEPATH%)(?=[\\/]|$)/i;
-function portatilizar(valor, sede, casa) {
+export function portatilizar(valor, sede, casa) {
   const v = valor;
   const barras = (t) => t.replace(/\\/g, '/');
   const definir = { valor: MARCA_DEFINIR, ajuste: true };
@@ -264,14 +274,23 @@ function portatilizar(valor, sede, casa) {
   return { valor: p.startsWith('~') ? p : `${MARCA_SEDE}/${p === '.' ? '' : p}`.replace(/\/$/, ''), ajuste: false };
 }
 
-// URL sem usuário, senha, parâmetros, âncora e sem trecho de caminho com cara de chave. Devolve { url, ajuste } (ajuste: algo foi tirado) ou null.
-// Limite conhecido: um segredo escondido num pedaço curto do caminho passa; a varredura é a última rede.
-function urlSegura(bruto) {
+// A URL lida (http ou https), com `ajuste` se tinha usuário, senha, parâmetros ou âncora (que nunca saem). Devolve { u, ajuste } ou null.
+function urlLida(bruto) {
   if (typeof bruto !== 'string' || bruto === '' || bruto.length > 300 || /[\u0000- \u007f]/.test(bruto)) return null; // o parser de URL apaga quebra de linha e tabulação em silêncio: o que roda tem de ser o que está no arquivo
   let u;
   try { u = new URL(bruto); } catch { return null; }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
-  let ajuste = Boolean(u.username || u.password || u.search || u.hash);
+  return { u, ajuste: Boolean(u.username || u.password || u.search || u.hash) };
+}
+
+// URL sem usuário, senha, parâmetros, âncora e sem trecho de caminho com cara de chave (um trecho assim apaga o caminho todo). Devolve { url, ajuste } (ajuste:
+// algo foi tirado) ou null. Usada no catálogo git e no `restaurar`; a URL de servidor MCP passa por `urlDoServidor`, que marca trecho a trecho.
+// Limite conhecido: um segredo escondido num pedaço curto do caminho passa; a varredura é a última rede.
+export function urlSegura(bruto) {
+  const l = urlLida(bruto);
+  if (!l) return null;
+  const { u } = l;
+  let { ajuste } = l;
   const comChave = u.pathname.split('/').some((p) => p.length >= 24 && /[A-Za-z]/.test(p) && /\d/.test(p));
   if (comChave) ajuste = true;
   const caminho = comChave ? '' : u.pathname.replace(/\/+$/, '');
@@ -413,368 +432,85 @@ function catalogoDe(nome, fonte, sede, casa) {
   return { ...base, tipo: 'desconhecido', origem: null };
 }
 
-const NOME_SENSIVEL = /(?:key|token|secret|passw|passwd|senha|chave|segredo|auth|bearer|credencia|credential|cookie|webhook|signature|connection-?string|sessionid|(?:^|[^A-Za-z])(?:pass|pwd)(?:$|[^A-Za-z]))/i;
-// PLG-37: formas coladas em minúsculas e comuns de `pat`, `dsn`, `sas` e `jwt` (`--mypat`, `--githubpat`, `--dsnurl`). É uma LISTA: nome colado fora dela (`--zzpat`) NÃO é pego. Não casa `patch`, `passo`, `design`, `compat`.
-const PALAVRAS_COLADAS = /(?:^|[^A-Za-z])(?:(?:my|your|our|the|db|gh|git|github|gitlab|az|azure|sentry|app|user|admin|storage|slack|discord|teams|stripe|aws)(?:pat|dsn|sas|jwt)|(?:pat|dsn|sas|jwt)(?:value|val|str|string|url|uri|var|env))(?:$|[^A-Za-z])/i;
-// PLG-37: nomes sensíveis por PALAVRA INTEIRA (separada por hífen, ponto, sublinhado, dígito ou fronteira de maiúscula: `--pat`, `--db-dsn`, `--webhookUrl`), para não pegar `--patch`, `--passo`, `--design`.
-const PALAVRAS_SENSIVEIS = /(?:^|[^A-Za-z])(?:pat|dsn|sas|jwt|connection-?string|webhook|signature|sig|bearer|api-?key|private|credential|cert|session|cookie|otp|pin|salt)(?:$|[^A-Za-z])/i;
-const nomeSensivel = (nome) => NOME_SENSIVEL.test(nome) || PALAVRAS_COLADAS.test(nome) || PALAVRAS_SENSIVEIS.test(nome.replace(/([a-z])([A-Z])/g, '$1-$2'));
-const OPCOES_DE_ENV = new Set(['-e', '--env']);
-const OPCOES_DE_CABECALHO = new Set(['-H', '--header']);
-// Bandeiras conhecidas que NÃO levam valor (lista pequena e fixa; `--no-*` também é bandeira). Qualquer outra opção pode levar um valor.
-const BANDEIRAS_SEM_VALOR = new Set(['-y', '-v', '-V', '-q', '-h', '--yes', '--verbose', '--quiet', '--silent', '--debug', '--help', '--version', '--stdio', '--no-install']);
-// PLG-38: as letras das bandeiras curtas (`-y`, `-v`...): um argumento só com elas (`-vv`, `-yv`) é um agrupamento de bandeiras sem valor.
-const LETRAS_DE_BANDEIRA = new Set([...BANDEIRAS_SEM_VALOR].filter((b) => /^-[^-]$/.test(b)).map((b) => b[1]));
-// Opções conhecidas cujo valor não é segredo (lista pequena e fixa). O valor delas ainda passa pelos filtros de estrutura (caminho, atribuição, JSON, URL).
-const OPCOES_SEGURAS = new Set(['--transport', '--nome', '--name', '--port', '--porta', '--mode', '--modo', '--type', '--tipo', '--log-level', '--directory', '--dir', '--cwd']);
+// ------------------------------------------------------------ servidores MCP: por padrão, NENHUM argumento
+// O mapa guarda, de cada servidor, o nome, o tipo, o `comando` (só o NOME SIMPLES de um programa, até 64 caracteres, só letra, número, `.`, `_`, `+` e `-`, ou o
+// caminho portátil que `portatilizar` produz, `${SEDE}/...` ou `~/...`, com trechos do mesmo alfabeto; o nome simples, cada trecho do caminho portátil e o
+// comando inteiro passam por `textoComSegredo`; qualquer outro vira `<omitido>`), os NOMES das variáveis de `env` e dos cabeçalhos e NENHUM argumento: fica só o
+// número deles (`argumentos_omitidos`), e o servidor com argumentos fica com `precisa_ajuste: true`. Nos argumentos não há heurística a vencer: um argumento não
+// entra em forma nenhuma. O comando e a URL dependem de forma e de `textoComSegredo` (LIMITE dito no doc: um nome simples curto, com ponto ou sem cara de chave,
+// passa; o caminho portátil mostra nomes de pastas da pessoa). Os argumentos só entram com a opção BETA `--argumentos-beta`, pedida a cada execução do
+// `registrar` (não fica valendo; o cabeçalho do arquivo registra que ele foi gerado com ela): a mascaragem do módulo `ambiente-argumentos-beta.mjs`, que não foi
+// totalmente testada. A URL de um servidor http guarda do caminho só os trechos de uma LISTA DE PERMISSÃO (`TRECHOS_DE_URL_PERMITIDOS` e `v` com 1 ou 2 dígitos);
+// qualquer outro trecho (o com cara de chave também) vira `<omitido>` no lugar dele, os conhecidos ficam, e o servidor fica com `precisa_ajuste: true`. O `tipo`
+// passa pela lista `TIPOS_DE_SERVIDOR_MCP`. Usuário, senha, parâmetros e âncora continuam fora. O host
+// e a porta são copiados inteiros, sem filtro (LIMITE dito no doc, na skill e no CHANGELOG), como o nome do servidor e os nomes de variáveis e de cabeçalhos.
+const NOME_DE_PROGRAMA = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/;
+const CAMINHO_PORTATIL_DE_PROGRAMA = /^(?:\$\{SEDE\}|~)(?:\/(?!\.{1,2}(?:\/|$))[A-Za-z0-9._+-]{1,64}){0,16}$/; // trecho `.` ou `..` não passa: vira `<omitido>`
+export const TRECHOS_DE_URL_PERMITIDOS = ['mcp', 'sse', 'http', 'api', 'rpc', 'stream', 'message', 'messages'];
+const TRECHO_DE_URL_CONHECIDO = /^(?:mcp|sse|http|api|rpc|stream|message|messages|v[0-9]{1,2})$/;
 
-// `-p` é a opção curta de senha mais comum (`mysql -p`, `-p senha`): estrita por nome, sem adivinhar nada.
-const OPCOES_ESTRITAS_CURTAS = new Set(['-p']);
-// Nomes COMPLETOS de uma opção com um traço só (`-password abc`): lista fixa. Qualquer outro `-xyz...` é lido como a opção curta `-x` com o valor colado (`-pSEGREDO`).
-const NOMES_LONGOS_DE_UM_TRACO = new Set(['-password', '-passwd', '-pass', '-pwd', '-token', '-secret', '-key', '-apikey', '-api-key', '-senha', '-chave']);
-
-// PLG-39: o NOME de uma atribuição `nome=valor` só é mostrado quando tem cara de nome, por estrutura: no máximo NOME_MAX caracteres, só os do formato `formato`, e DEPOIS do primeiro `=` há algo que não é
-// só `=` (um valor que termina em `=` ou `==` depois de letras e dígitos é base64 com preenchimento: o argumento INTEIRO é segredo, não um nome). Devolve o nome, ou null (o chamador esconde tudo).
-// PLG-40: o que vem depois do primeiro `=` é APARADO antes de olhar (só os caracteres invisíveis das pontas, os que não são letra, número, pontuação nem símbolo; ver `INVISIVEL`): `QWx==` seguido de espaço ou de
-// quebra de linha também é base64 com preenchimento. Falso positivo aceito e dito no texto: nome com mais de NOME_MAX caracteres, `NOME=` com o valor vazio e `NOME=` seguido SÓ de caracteres invisíveis (o valor aparado fica vazio) também somem por inteiro. Teste linear (indexOf e laços, sem regex com varredura).
-const NOME_MAX = 32;
-// PLG-40 (seguimento): o que conta como "invisível" é decidido por ESTRUTURA, e não por uma lista que cresce: um caractere (um ponto de código, com a flag `u`) que NÃO é letra, número, pontuação nem símbolo (`\p{L}`, `\p{N}`, `\p{P}`, `\p{S}`).
-// Cai aí o resto do Unicode: separadores e espaço em branco (Z), controle (Cc), formato (Cf: largura zero, U+00AD, marcas de direção, tags), marcas de combinação e seletores de variação (Mn, Mc, Me), uso privado (Co), sem designação (Cn) e não-caracteres
-// (U+FFFF). A exceção posta à mão são os cinco que desenham nada mas são letra ou símbolo: U+2800 (braille vazio), U+3164, U+115F, U+1160 e U+FFA0 (preenchimentos do hangul). `=` é símbolo (Sm): nunca é aparado.
-const INVISIVEL = /[^\p{L}\p{N}\p{P}\p{S}]|[\u2800\u3164\u115F\u1160\uFFA0]/u;
-// Tira das duas pontas os caracteres invisíveis, de PONTO DE CÓDIGO em ponto de código (o caractere de tag e outros ficam fora do plano básico: dois códigos UTF-16). Laço linear: uma regex `^x+|x+$` seria quadrática numa sequência longa.
-function aparar(t) {
-  let a = 0;
-  let b = t.length;
-  while (a < b) {
-    const c = String.fromCodePoint(t.codePointAt(a));
-    if (!INVISIVEL.test(c)) break;
-    a += c.length;
-  }
-  while (b > a) {
-    let i = b - 1;
-    const baixo = t.charCodeAt(i);
-    if (baixo >= 0xDC00 && baixo <= 0xDFFF && i > a) { const alto = t.charCodeAt(i - 1); if (alto >= 0xD800 && alto <= 0xDBFF) i -= 1; }
-    if (!INVISIVEL.test(t.slice(i, b))) break;
-    b = i;
-  }
-  return t.slice(a, b);
-}
-const soInvisivel = (t) => aparar(t) === ''; // vazia, só espaço em branco, só invisível (largura zero, controle, formato, separador...)
-// PLG-42: caractere que CARREGA DADOS sem aparecer na tela. Um argumento (solto, valor de opção ou a própria opção) que contenha QUALQUER ponto de código destas categorias vira `<definir>` por INTEIRO, com ou sem estado ligado
-// (na dúvida, esconde): formato (Cf: largura zero, U+00AD, marcas de direção, junção, caracteres de tag U+E0020 a U+E007F), uso privado (Co), sem designação (Cn, inclusive os não-caracteres), substitutos soltos (Cs), os seletores de
-// variação (`\p{Variation_Selector}`: U+180B a U+180D, U+180F, U+FE00 a U+FE0F e U+E0100 a U+E01EF, que são marcas Mn mas carregam dados) e controle (Cc: U+0000 a U+001F e U+007F a U+009F), exceto os que já contam como espaço em branco (tabulação, quebra de linha, U+000B, U+000C, retorno de carro).
-// Vale para o argumento feito só disso e para o que tem isso COLADO a uma palavra (`abc` + caracteres de tag): nada do que sobra é copiado. FALSO POSITIVO ACEITO e dito no texto: o emoji com junção (U+200D), o texto de direita para a
-// esquerda com marca de direção (U+200E, U+200F), a junção sem largura de escritas indianas e persas (U+200C, U+200D) e qualquer outro caractere de formato somem com o argumento. FICAM: letra, número, pontuação, símbolo e as marcas de
-// combinação comuns (Mn como o acento decomposto, U+0300 a U+036F). LIMITE dito: marcas Mn, Mc e Me que não são seletores de variação (acentos de outras escritas, U+20D0 a U+20FF...) não são ocultas (saem copiadas, coladas a uma palavra: U+034F, U+17B4, U+17B5, os acentos de outras escritas, e as letras e o símbolo que desenham nada: U+2800, U+3164, U+115F, U+1160, U+FFA0). Uma expressão `u` de uma classe só: sem repetição.
-// DITO: (1) o Cn (sem designação) depende da versão do Unicode do Node (no 24.21, o Unicode 17.0): um caractere criado depois some num Node mais velho e fica num mais novo; (2) caminho, URL e JSON com um destes caracteres também somem por inteiro (a regra vem antes de qualquer limpeza);
-// (3) FORA dos argumentos, `servidorMcp` copia sem filtro o nome do servidor e as chaves de `env` e de cabeçalho, e a `url` do tipo http só passa por `urlSegura`: já era assim e só está dito no texto (doc e skill).
-const OCULTO_NO_ARGUMENTO = /[\p{Cf}\p{Co}\p{Cn}\p{Cs}\p{Variation_Selector}\u{0}-\u{8}\u{E}-\u{1F}\u{7F}-\u{9F}]/u;
-const carregaDados = (t) => OCULTO_NO_ARGUMENTO.test(t);
-function nomeDaAtribuicao(v, formato) {
-  const i = v.indexOf('=');
-  if (i < 1 || i > NOME_MAX) return null;
-  const nome = v.slice(0, i);
-  if (!formato.test(nome)) return null;
-  if (/^=*$/.test(aparar(v.slice(i + 1)))) return null;
-  return nome;
-}
-// Valor de uma variável de ambiente (`NOME=valor`): só o NOME fica. O nome solto (`-e NOME`) também vira `<definir>`: por estrutura é um nome, mas um valor posto ali por engano sairia em claro
-// (decisão do proprietário: na dúvida, esconde). Valor de cabeçalho (`Nome: valor`): só o nome do cabeçalho fica.
-function soONomeDaVariavel(v, marca) {
-  const nome = nomeDaAtribuicao(v, /^[A-Za-z_][A-Za-z0-9_]*$/);
-  marca.ajuste = true;
-  return nome !== null ? `${nome}=${MARCA_DEFINIR}` : MARCA_DEFINIR;
-}
-function soONomeDoCabecalho(v, marca) {
-  marca.ajuste = true;
-  const m = v.match(/^([A-Za-z][A-Za-z0-9-]*)\s*:/);
-  return m ? `${m[1]}: ${MARCA_DEFINIR}` : MARCA_DEFINIR;
+export function comandoDoMapa(comando, sede, casa) {
+  if (typeof comando !== 'string') return { comando: null, ajuste: true };
+  const v = NOME_DE_PROGRAMA.test(comando) ? comando : portatilizar(comando, sede, casa).valor;
+  // os trechos conferidos: o nome simples inteiro, ou cada trecho do caminho portátil depois de `${SEDE}` ou `~` (a mesma verificação do nome simples)
+  const trechos = NOME_DE_PROGRAMA.test(v) ? [v] : CAMINHO_PORTATIL_DE_PROGRAMA.test(v) ? v.split('/').slice(1) : null;
+  const passa = trechos !== null && !textoComSegredo(v) && !trechos.some((t) => textoComSegredo(t));
+  return passa ? { comando: v, ajuste: false } : { comando: MARCA_OMITIDO, ajuste: true };
 }
 
-// JSON dentro de um argumento: ficam só as chaves e a forma; todo valor (texto, número, booleano, nulo) vira `<definir>`.
-const soAsChaves = (x) => {
-  if (Array.isArray(x)) return x.map(soAsChaves);
-  if (ehObjeto(x)) return Object.fromEntries(Object.keys(x).map((k) => [k, soAsChaves(x[k])]));
-  return MARCA_DEFINIR;
-};
-const RECURSO_PORTATIL = /^(?:\$\{SEDE\}|~)(?:\/|$)/;
-// PLG-40: o `@` solto. Os `@` PARECIDOS (U+FF20 `＠` e U+FE6B `﹫`: os dois únicos que a normalização NFKC leva a `@`, conferido por um laço pelo Unicode inteiro) são trocados por `@` SÓ para decidir; o texto que
-// sai continua sendo o original (ou `<definir>`). Um argumento solto com `@` parecido some por inteiro: nunca é nome de pacote nem SSH do Git.
-const ARROBAS_PARECIDAS = /[＠﹫]/g;
-const comArrobaNormal = (v) => v.replace(ARROBAS_PARECIDAS, '@');
-const NOME_DE_PACOTE = /^[A-Za-z0-9][\w.-]*$/;
-const ESCOPO_E_NOME = /^@[A-Za-z0-9][\w.-]*\/[\w.-]+$/;
-// PLG-40 (seguimento): rótulo de versão SEM texto livre e SEM quantificador aninhado ambíguo. Cada peça é uma regex curta e sem ambiguidade (um separador fixo entre as repetições, ou nenhuma repetição aninhada); o sufixo é
-// cortado por `split('.')` e olhado segmento a segmento; o comprimento total é limitado antes de qualquer teste (VERSAO_MAX).
-const ROTULO_DE_TAG = /^(?:latest|next|beta|alpha|canary|stable|rc)(?:[.-]?[0-9]{1,4})?$/;
-const NUCLEO_NUMERICO = /^[\^~]?v?[0-9]{1,6}(?:\.[0-9]{1,6}){0,2}$/; // de 1 a 3 números de ATÉ 6 dígitos (PLG-42: eram 10); QUATRO números com ponto (`10.0.0.1`, `1.2.3.4`) têm cara de endereço IP e não são versão
-const SEGMENTO_DE_PRE = /^(?:[0-9]{1,8}|(?:alpha|beta|rc|pre|dev|canary|next|nightly|snapshot)[0-9]{0,4})$/; // um segmento do sufixo: só dígitos (ATÉ 8: uma data `20240101`), ou palavra de pré-lançamento conhecida com número opcional colado de ATÉ 4 dígitos (PLG-42: eram 10)
-const SO_DIGITOS = /^[0-9]+$/;
-const DIGEST = /^(?:sha1:[0-9A-Fa-f]{40}|sha256:[0-9A-Fa-f]{64}|sha384:[0-9A-Fa-f]{96}|sha512:[0-9A-Fa-f]{128})$/; // comprimentos EXATOS: um hexadecimal curto pode ser segredo
-const VERSAO_MAX = 135; // o maior rótulo possível é o digest `sha512:` (7 + 128)
-// O que vem depois do `@` é um RÓTULO DE VERSÃO (e não um host nem um segredo), por ESTRUTURA: (a) tag conhecida (`latest`, `next`, `beta`, `alpha`, `canary`, `stable`, `rc`) com número opcional de até 4 dígitos (`rc1`, `rc.2`, `beta-3`);
-// (b) número de 1 a 3 partes com `^`, `~` e `v` opcionais (`1`, `1.2`, `1.2.3`, `^1.2.3`, `v1.2`), seguido de nada ou de `-`/`+` e até 4 segmentos separados por `.`, cada um SÓ de dígitos ou de uma palavra de pré-lançamento
-// conhecida (`alpha`, `beta`, `rc`, `pre`, `dev`, `canary`, `next`, `nightly`, `snapshot`) com número opcional colado (`1.2.3-beta.1`, `1.2.3-rc.2`, `1.2.3+20240101`); PLG-42: os números têm TETO (até 6 dígitos em cada parte do núcleo, até 8 num segmento só de dígitos do sufixo, até 4 colados a uma palavra: `rc1234`), e um sufixo de três segmentos ou mais só de dígitos (`10.0.0.1`) não é rótulo.
-// LIMITE dito: um segredo SÓ DE DÍGITOS que caiba nesses tetos e esteja na posição da versão sai (é o mesmo limite de `ZQXWV9@1.2`); (c) `sha1:`, `sha256:`, `sha384:` ou `sha512:` com os 40, 64, 96 ou 128 hexadecimais
-// exatos. Qualquer outra coisa depois do `-` ou do `+` (`1.2.3-ZQXWV9`, `v1-ghp_...`) NÃO é rótulo e o argumento some. Um host (`h.io`, `srv:22`, `srv:/app`, `github.com/org/repo`) nunca é.
-function ehRotuloDeVersao(r) {
-  if (r.length === 0 || r.length > VERSAO_MAX) return false;
-  if (DIGEST.test(r) || ROTULO_DE_TAG.test(r)) return true;
-  const k = r.search(/[-+]/);
-  const nucleo = k === -1 ? r : r.slice(0, k);
-  if (!NUCLEO_NUMERICO.test(nucleo)) return false;
-  if (k === -1) return true;
-  const segmentos = r.slice(k + 1).split('.');
-  if (segmentos.length > 4 || !segmentos.every((s) => SEGMENTO_DE_PRE.test(s))) return false;
-  // PLG-42: um sufixo de TRÊS segmentos ou mais, todos só de dígitos (`10.0.0.1`, `1.2.3.4`: o IPv4 depois do `-` ou do `+`), não é rótulo de versão: tem cara de endereço, e é um jeito de passar números livres pelo sufixo.
-  return !(segmentos.length >= 3 && segmentos.every((s) => SO_DIGITOS.test(s)));
-}
-// Pacote COM versão: `nome@rótulo` (`mcp-remote@latest`, `firecrawl-mcp@1.2.3`) ou `@escopo/nome@rótulo`. O texto antes do `@` tem forma de nome de pacote (sem `/` antes do `@`, sem `:`).
-// LIMITES conhecidos: `ZQXWV9@1.2` (segredo no lugar do nome e versão no lugar certo) e `pkg@sha256:` com 64 hexadecimais que é segredo de fato têm a mesma forma de um pacote com versão e SAEM. Sem rótulo de versão depois do `@`, tudo some (na dúvida, esconde):
-// `usuario@host`, `deploy@srv:/app`, `user@host:22` e e-mail (`a@b.com`) somem, assim como `ZQXWV9@h.io`, `token@github.com/org/repo` e `@escopo/nome@ZQXWV9`; também somem `pkg@1.2.3-ZQXWV9`, `pkg@1.2.3+ZQXWV9`, `pkg@v1-ghp_...`, `@escopo/pacote@dev`, `@escopo/pacote@nightly`, `@escopo/pacote@lts` e `@escopo/pacote@1.x` (falso positivo aceito). PLG-42: também somem, falso positivo aceito e dito no texto, `@escopo/pacote@experimental`, `@escopo/pacote@1.2.3-canary.5a8d6c5` (segmento com hexadecimal de commit) e `pkg@1.2.3+build.5` (`build` não é palavra de pré-lançamento conhecida), e o número maior que os tetos (`pkg@20240101`, `pkg@1234567890.1234567890.1234567890`). `registro/img@sha256:...` e `img:tag@sha256:...` (com `/` ou `:` antes do `@`) também somem (falso positivo aceito).
-function pacoteComVersao(v) {
-  const j = v.indexOf('@', 1);
-  if (j === -1) return false;
-  const nome = v.slice(0, j);
-  const versao = v.slice(j + 1);
-  if (versao.includes('@')) return false;
-  return (NOME_DE_PACOTE.test(nome) || ESCOPO_E_NOME.test(nome)) && ehRotuloDeVersao(versao);
-}
-// `@escopo/nome` ou `@escopo/nome@versão` (a versão precisa ser rótulo de versão): "claramente o nome de um recurso".
-const pacoteComEscopo = (v) => v.startsWith('@') && (ESCOPO_E_NOME.test(v) || (pacoteComVersao(v) && ESCOPO_E_NOME.test(v.slice(0, v.indexOf('@', 1)))));
-
-// Um valor solto (argumento sem opção na frente, ou o valor de uma opção). Devolve { texto, claro }: `claro` é "é claramente o nome de um recurso" (caminho
-// portátil, pacote com escopo, URL limpa). Por estrutura, nesta ordem: caminho de máquina; JSON (só as chaves); URL (sem usuário, senha, parâmetros e âncora; esquema
-// que não é http(s) some); `nome=valor` (só o nome); `Nome: valor` (só o nome); qualquer outro `=` (tudo some).
-function tratarValor(v, sede, casa, marca) {
-  const definir = { texto: MARCA_DEFINIR, claro: false };
-  if (v === MARCA_DEFINIR) return definir;
-  const vn = comArrobaNormal(v); // PLG-40: só para DECIDIR as regras do `@`; o que sai é `v` ou `<definir>`
-  const p = portatilizar(v, sede, casa);
-  if (p.valor !== v) { if (p.ajuste) marca.ajuste = true; return { texto: p.valor, claro: p.valor !== MARCA_DEFINIR }; }
-  if (/^\s*[[{]/.test(v)) {
-    marca.ajuste = true;
-    try { return { texto: JSON.stringify(soAsChaves(JSON.parse(v))), claro: false }; } catch { return definir; }
-  }
-  if (v.startsWith('//')) { // PLG-38: URL sem esquema (`//usuario:S@host/db`, também com `＠` de largura total): a mesma limpeza das URLs com esquema; o que não é URL válida some por inteiro
-    const u = vn.includes('@') ? null : urlSegura(`https:${v}`);
-    if (!u) { marca.ajuste = true; return definir; }
-    const limpa = u.url.replace(/^https:/, '');
-    // PLG-39: sem ponto no host (`//SEGREDO`, `//s3cr3t`) não dá para saber se é host ou segredo: some por inteiro (na dúvida, esconde). Só segue o que tem cara de host: com ponto (`//h.io/x`) ou `localhost`.
-    const host = limpa.slice(2).split(/[/?#:]/, 1)[0];
-    if (!host.includes('.') && host !== 'localhost') { marca.ajuste = true; return definir; }
-    if (u.ajuste) { marca.ajuste = true; return { texto: limpa, claro: false }; }
-    // PLG-39: nada foi removido: o argumento volta COMO VEIO (a normalização da URL, que põe o host em minúsculas, não pode alterar o texto em silêncio: `//Host.IO/x` não vira `//host.io/x`).
-    // Só é "claramente um recurso" quando a forma limpa é idêntica ao original.
-    return { texto: v, claro: limpa === v };
-  }
-  if (/^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(v)) {
-    const u = urlSegura(v);
-    if (!u) { marca.ajuste = true; return definir; }
-    if (u.ajuste) marca.ajuste = true;
-    return { texto: u.url, claro: !u.ajuste };
-  }
-  const nomeAtrib = nomeDaAtribuicao(v, /^[A-Za-z_][A-Za-z0-9_.-]*$/);
-  if (nomeAtrib !== null) { marca.ajuste = true; return { texto: `${nomeAtrib}=${MARCA_DEFINIR}`, claro: false }; }
-  if (/^[A-Za-z_][A-Za-z0-9_.-]*=/.test(v)) { marca.ajuste = true; return definir; } // PLG-39: tem forma de atribuição, mas o "nome" é comprido ou o valor é vazio/só `=` (base64 com preenchimento): tudo some
-  const cabecalho = v.match(/^([A-Za-z][A-Za-z0-9-]*):\s+\S/);
-  if (cabecalho) { marca.ajuste = true; return { texto: `${cabecalho[1]}: ${MARCA_DEFINIR}`, claro: false }; }
-  const comDoisPontos = v.match(/^([A-Za-z][\w.-]*):./);
-  if (comDoisPontos && nomeSensivel(comDoisPontos[1])) { marca.ajuste = true; return { texto: `${comDoisPontos[1]}:${MARCA_DEFINIR}`, claro: false }; } // `token:valor` solto, com chave sensível
-  const doisPontos = v.indexOf(':'); // PLG-39: teste linear (antes era `/:.*[@＠]/s`, quadrático)
-  if (doisPontos !== -1 && vn.slice(doisPontos + 1).includes('@')) { marca.ajuste = true; return definir; } // PLG-38: `usuario:S@host` sem esquema (também com `＠`): um `@` depois de `:` é usuário e senha, tudo some
-  // PLG-39 e PLG-40: o `@` solto (sem `:` depois dele). O texto antes do `@` pode ser o segredo (`token@github.com/org/repo`, `S@host`). Com um `@` PARECIDO (`＠`, `﹫`) some por inteiro. Com `@` e texto antes, some, salvo
-  // `git@host:caminho` (SSH do Git) e o PACOTE COM VERSÃO (`mcp-remote@latest`, `firecrawl-mcp@1.2.3`, `img@sha256:...`, `@escopo/nome@1.2.3`: nome de pacote antes do `@` e rótulo de versão depois; ver `pacoteComVersao`).
-  // `usuario@host` e e-mail (domínio com ponto) somem (na dúvida, esconde). `@nome` e `@escopo/nome` (um `@` só, no começo) seguem como palavra solta; um segundo `@` (`@a/b@S`) só passa se for pacote com escopo e versão.
-  if (v !== vn) { marca.ajuste = true; return definir; }
-  if (v.includes('@') && !(v.startsWith('@') && v.indexOf('@', 1) === -1) && !pacoteComVersao(v) && !gitSshOk(v)) { marca.ajuste = true; return definir; }
-  if (/\s/.test(v) || v.includes('=')) { marca.ajuste = true; return definir; } // palavra solta com espaço (inclusive uma linha de comando inteira) ou com `=` que sobrou: tudo some
-  return { texto: v, claro: RECURSO_PORTATIL.test(v) || pacoteComEscopo(v) };
+// A URL de um servidor MCP remoto: sem usuário, senha, parâmetros e âncora, e, no caminho, só os trechos da lista de permissão; CADA outro trecho (inclusive o
+// com cara de chave, que em `urlSegura` apagaria o caminho todo) vira `<omitido>` no lugar, e os conhecidos ficam. Devolve { url, ajuste } ou null.
+export function urlDoServidor(bruto) {
+  const l = urlLida(bruto);
+  if (!l) return null;
+  const base = `${l.u.protocol}//${l.u.host}`;
+  let omitiu = false;
+  const trechos = l.u.pathname.replace(/\/+$/, '').split('/').slice(1).map((t) => {
+    if (t === '' || TRECHO_DE_URL_CONHECIDO.test(t)) return t;
+    omitiu = true;
+    return MARCA_OMITIDO;
+  });
+  return { url: `${base}${trechos.length ? `/${trechos.join('/')}` : ''}`, ajuste: l.ajuste || omitiu };
 }
 
-// Argumentos de servidor MCP (o `command` entra como uma lista de um item). O que o código GARANTE, por estrutura (não por heurística), em qualquer forma da opção
-// (`-e NOME=v`, `-eNOME=v`, `-e=NOME=v`, `--env NOME=v`, `--env=NOME=v`; o mesmo para `-H`/`--header`, inclusive colado como `-HNome:v`), e também DEPOIS de um `--`
-// (o `--` de um servidor MCP não encerra as opções dele):
-//  - é opção todo argumento que começa com `-` (qualquer caractere depois: letra, dígito, `_`, letra não ASCII) ou com `/` (estilo Windows: `/password abc`, `/p:abc`),
-//    desde que não seja um caminho de máquina (esse é portatilizado);
-//  - depois de `-e`/`--env` só o nome da variável fica (e o nome solto, `-e NOME`, vira `<definir>`); depois de `-H`/`--header` só o nome do cabeçalho;
-//  - de qualquer `nome=valor` (maiúsculo, minúsculo ou misto) só o nome fica; JSON só com as chaves; URL sem usuário, senha, parâmetros e âncora; `Nome: valor` só o nome;
-//    `chave:valor` solto com chave sensível (`token:x`, `password:x`) só a chave;
-//  - o valor de uma opção com nome sensível (`--api-key`, `--token=`, `/password`, `-p`, `-password`) vira `<definir>`;
-//
-// O desenho é uma MÁQUINA DE ESTADOS, não uma lista de formatos. Cada argumento é uma opção (começa com `-` ou `/`), um `--` ou uma palavra. O estado é "a opção anterior espera um valor"
-// (opção sensível, de ambiente, de cabeçalho, segura ou desconhecida; só a bandeira conhecida sem valor, `--no-*` e a opção com valor colado não ligam o estado; `--x=` com `=` vazio liga):
-//  - com o estado ligado, o argumento seguinte É o valor, mesmo que pareça opção (`--token --abc`, `-p -abc`, `--foo --bar`), e vira `<definir>`, salvo opção segura conhecida (`--transport`,
-//    `--nome`, `--port`...) com valor que não pareça opção, ou valor claramente de recurso (caminho portátil, pacote com escopo, URL limpa): na dúvida, esconde;
-//  - EXCEÇÃO, só estes casos: opção sensível (`--token`, `--api-key`, `-p`, `-password`, `/password`), de ambiente (`-e`, `--env`), de cabeçalho (`-H`, `--header`) e a forma `--x=valor`.
-//    Continuam sendo opção, com o nome visível, e ligam o estado de novo (`--headless --api-key x`, `--port --token x`);
-//  - depois de consumir um argumento com cara de opção como valor, o seguinte também é lido pelo estado (fica escondido), nunca copiado solto;
-//  - (PLG-37) com o estado ligado, o `--` e o argumento que não é texto (número, nulo, objeto) também são o VALOR: viram `<definir>` e o estado CONTINUA ligado para o seguinte
-//    (`--api-key -- X`, `--token 5 X`). Sem estado ligado, o `--` passa e o não-texto vira `<definir>` sem ligar nada;
-//  - (PLG-37) o nome é sensível pelas palavras `key`, `token`, `secret`, `pass`, `senha`, `chave`, `auth`, `cookie`... (dentro do nome) e, por PALAVRA INTEIRA (hífen, ponto, sublinhado, dígito ou fronteira de
-//    maiúscula), `pat`, `dsn`, `sas`, `jwt`, `connection-string`, `webhook`, `signature`, `sig`, `bearer`, `api-key`, `private`, `credential`, `cert`, `session`, `cookie`, `otp`, `pin`, `salt`; `--patch`,
-//    `--passo` e `--design` não casam. Também por lista: formas coladas em minúsculas e comuns (`--mywebhook`, `--webhookurl`, `--slackwebhook`, `--mypat`, `--githubpat`, `--dsnurl`...). LIMITE: nome colado
-//    em minúsculas FORA dessa lista (`--zzpat`, `--xdsn`) NÃO é reconhecido como sensível;
-//  - (PLG-37) o NOME de uma opção longa só tem letra (inclusive não ASCII), dígito, `_`, `.` e `-`. Qualquer outro caractere no nome (`--token:ABC`, `--password:x`, `--user:S@host`, `--https://u:p@h/db`) é valor colado: o argumento
-//    INTEIRO vira `<definir>` (nome e valor), e o estado fica ligado para o seguinte. `--nome=ok` e `--url=https://h/p` seguem como antes;
-//  - (PLG-38) um argumento de UM traço só com mais de uma letra: (a) agrupamento só de bandeiras conhecidas sem valor (`-vv`, `-vvv`, `-yv`) é bandeira e não liga nada; (b) nome inteiro em minúsculas feito SÓ de palavras
-//    sensíveis conhecidas, sem letra sobrando (`-accesskey S`, `-apitoken S`, `-passphrase S`, `-accesskey=S`) é nome de opção longa: o nome fica visível, o valor colado e o argumento seguinte viram `<definir>`; (c) qualquer outro (`-vp S`, `-Xmx2g`, `-pSEGREDO`,
-//    `-accessKey S`, `-pmysecret=x`, `-ksecretabc=1`) é ambíguo (valor colado à opção curta OU nome longo): sai `-x<definir>` (só as duas primeiras letras ficam; o valor colado some, inclusive o base64 com `=` ou `==` no fim: `-kQWx==` sai `-k<definir>`; só `-Dnome=valor`, com nome de até 32 caracteres e valor depois do `=`, mostra o nome) e o argumento seguinte também é escondido,
-//    salvo quando o valor já veio colado (`=` ou `:` no meio com algo depois); terminar em `=` ou `:` (`-vp=`, `-accessKey:`) deixa o valor para o argumento seguinte, que é escondido.
-//    Falso positivo aceito: `-Xmx2g` esconde também o argumento depois dele;
-//  - (PLG-38) com o estado ligado, a string VAZIA também é o VALOR (`<definir>`) e o estado continua ligado (`--api-key "" S`); sem estado ela fica como está;
-//  - (PLG-39) o NOME de um `nome=valor` só aparece quando tem cara de nome: até 32 caracteres, só `[A-Za-z_][A-Za-z0-9_.-]*` e DEPOIS do primeiro `=` há algo que não é só `=`. Valor que termina em `=` ou `==` depois de letras e dígitos
-//    (base64 com preenchimento, `QWxh...ZQ==`) some por INTEIRO, nome e valor: solto, valor de opção, `-kQWx==`, `-e QWx==`; PLG-40: o valor depois do primeiro `=` é APARADO antes de olhar, então `QWx==` seguido de espaço, tabulação ou quebra de linha também some (a PLG-39 dizia "em qualquer forma" e não valia para isso). Falso positivo aceito: nome com mais de 32 caracteres e `NOME=` com valor vazio também somem inteiros. LIMITE conhecido (PLG-40): um segredo no lugar do NOME (`S=1`, `-kS=1`, `--foo=S=1`) sai como nome (`S=<definir>`): por estrutura tem cara de nome, e o código não usa lista de nomes;
-//  - (PLG-39) com o estado ligado, a string só de espaço em branco (espaço, tabulação, quebra de linha, espaço de largura total) também é o VALOR, como a vazia; PLG-40: o mesmo vale para a string SEM NENHUM caractere de letra, número, pontuação ou símbolo (`INVISIVEL`: espaço e separadores, controle, formato, marcas de combinação, seletores de variação, uso privado, sem designação, não-caracteres; mais U+2800, U+3164, U+115F, U+1160 e U+FFA0). Sem estado ligado: a vazia (`""`) fica como está; a só de espaço em branco vira `<definir>` (é palavra solta com espaço, e some); o argumento que contém QUALQUER caractere que carrega dados sem aparecer (formato Cf, uso privado Co, sem designação Cn, substituto solto Cs, controle Cc que não é espaço em branco, seletor de variação, caractere de tag; ver `OCULTO_NO_ARGUMENTO`) vira `<definir>` por INTEIRO, só, ou colado a uma palavra (`abc` + caracteres de tag), com ou sem estado ligado (PLG-42: a 1.2.7 dizia que a invisível sozinha ficava como está; era falso: esses caracteres carregam dados, e o argumento saía copiado). Falso positivo aceito: o emoji com junção (U+200D) e o texto de direita para a esquerda com marca de direção (U+200E, U+200F) somem também;
-//  - (PLG-39 e PLG-40) argumento solto com um `@` PARECIDO (`＠` U+FF20, `﹫` U+FE6B) some; com `@` e texto antes (`token@host/caminho`, `S@host`, `usuario@host`, `deploy@srv:/app`, e-mail) some, salvo `git@host:caminho`, o pacote com escopo (`@escopo/nome`) e o PACOTE COM VERSÃO (`mcp-remote@latest`, `firecrawl-mcp@1.2.3`, `img@sha256:...`, `@escopo/nome@1.2.3`: nome de pacote antes do `@` e rótulo de versão, sem texto livre, depois; ver `ehRotuloDeVersao`; LIMITES: `ZQXWV9@1.2` e `sha256:` com 64 hexadecimais que é segredo saem). `//host.io/x` sem `@` e com ponto no host volta COMO VEIO (a limpeza não pode mudar
-//    o texto em silêncio); sem ponto no host (`//SEGREDO`, `//s3cr3t`) some inteiro; depois de uma opção que espera valor só passa a URL limpa e idêntica (limite: um segredo com ponto que começa com `//` não é reconhecido);
-//  - (PLG-38) argumento solto que começa com `//` (URL sem esquema) recebe a limpeza das URLs com esquema e, se tem `@` ou `＠` (largura total), some por inteiro; `usuario:S@host` sem esquema (um `@`/`＠` depois de `:`) também some inteiro;
-//  - PERDA ACEITA (na dúvida, esconde): uma opção comum ou bandeira logo depois de uma opção que espera valor é lida como o valor dela e perde o nome (`--foo --bar` sai `--foo <definir>`);
-//  - cada argumento de entrada dá exatamente um argumento de saída, na mesma posição: nada é removido, só trocado por `<definir>`;
-//  - argumento solto com espaço (inclusive o `command` com a linha de comando inteira) vira `<definir>`;
-//  - caminho de máquina em qualquer posição é portatilizado quando é só um caminho e vira `<definir>` inteiro nos demais.
-// O que NÃO garante, e é copiado: palavra solta que não segue uma opção que espera valor, sem espaço, sem `=` e sem chave sensível (`servidor admin senha123`, `user:pass`, `X-Api:y`); palavra
-// solta depois de bandeira conhecida (`-y`, `--stdio`, `--no-*`) ou depois do `--` sem opção; o valor de uma opção segura conhecida (`--port x`, `--nome x`, `--directory x`), por ser da lista de
-// opções seguras; o argumento logo depois de QUALQUER opção que espera valor, quando ele mesmo é opção sensível, de ambiente ou de cabeçalho, ou `--x=valor` (`--api-key --token-ABC123`, `--foo --token-ABC123`: ele é lido como nova opção e o NOME dela sai visível; o valor colado de `--x=valor` some, mas um
-// segredo posto no próprio nome sai: LIMITE do desenho, conhecido e documentado; é o preço de manter o nome das opções); nome de opção sensível que não está na lista (a lista é de palavras, não de todas as formas possíveis); lista com vírgula sem `=` nem `:`; um trecho de caminho de URL só some quando tem 24 caracteres ou mais, com letra e número (`https://h/hooks/abc123` passa).
-// Só a varredura heurística pode pegar esses casos; por isso o `registrar` mostra o que vai ser gravado e a pessoa confere o diff antes do commit.
+// O `tipo` também é LISTA DE PERMISSÃO: só os tipos que o Claude aceita. Fora dela (ou não texto), o valor não é copiado: fica `desconhecido`, o servidor pede
+// ajuste e o `restaurar` recusa a entrada (nunca monta `claude mcp add` com ela). A forma segue o conteúdo: com `url` em texto e sem `command`, a de servidor
+// remoto (URL e nomes de cabeçalhos); senão, a de servidor local (comando e argumentos contados). Sem `type` (ausente) e com `command` E `url` juntos, o
+// servidor é AMBÍGUO: vira `desconhecido` como um tipo fora da lista (forma de servidor local, sem a URL e sem o host; `precisa_ajuste: true`; o `restaurar`
+// recusa), em vez de sair `http` com o comando sumindo sem marca. Sem `type` e só com um dos dois, segue como antes (`http` com `url`, `stdio` sem). Com
+// `type` `http` ou `sse` explícito e `command` ou `args` junto, a forma é a remota (o comando e os argumentos não entram), mas com `precisa_ajuste: true`.
+export const TIPOS_DE_SERVIDOR_MCP = ['stdio', 'http', 'sse'];
+export const TIPO_DESCONHECIDO = 'desconhecido';
 
-// PLG-38: nome de opção de um traço feito SÓ de palavras sensíveis conhecidas (`-accesskey`, `-apitoken`, `-secretkey`, `-privatekey`...), sem letra sobrando: o nome pode ser mostrado.
-const NOME_CONHECIDO_DE_UM_TRACO = /^-(?:access|api|auth|client|private|secret|session|bearer|refresh|token|key|pass(?:word|wd|phrase)?|pwd|credentials?|cert|pat|dsn|jwt|cookie|signature|webhook|senha|chave|segredo)(?:[-_.]?(?:access|api|auth|client|private|secret|session|bearer|refresh|token|key|pass(?:word|wd|phrase)?|pwd|credentials?|cert|pat|dsn|jwt|cookie|signature|webhook|senha|chave|segredo))*$/;
-
-// Lê um argumento como opção. Devolve null (não é opção), { escondido: true } (parece opção, mas não dá para separar nome e valor) ou { opcao, sep, valor } (`valor` indefinido: sem valor colado).
-function lerOpcao(arg) {
-  if (arg.startsWith('--')) {
-    const m = arg.match(/^(--[^=\s]+)(?:=([\s\S]*))?$/);
-    // PLG-37: o NOME de uma opção longa só tem letra (inclusive não ASCII: `--ação`), dígito, `_`, `.` e `-`. Qualquer outro caractere (`:`, `/`, `@`...) é valor colado no nome
-    // (`--token:ABC`, `--user:S@h`, `--https://u:p@h/db`): o argumento INTEIRO é escondido (`<definir>`), nome e valor.
-    return m && /^--[\p{L}\p{N}_.-]+$/u.test(m[1]) ? { opcao: m[1], sep: '=', valor: m[2] } : { escondido: true };
-  }
-  if (arg.startsWith('-')) {
-    const nomeDoArg = arg.split('=')[0];
-    const nomeCompleto = nomeDoArg.toLowerCase();
-    const temIgual = arg.includes('=');
-    if (NOMES_LONGOS_DE_UM_TRACO.has(nomeCompleto)) { // `-password abc`, `-token=abc`: o nome inteiro, sem valor colado
-      return { opcao: arg.slice(0, nomeCompleto.length), sep: temIgual ? '=' : '', valor: temIgual ? arg.slice(nomeCompleto.length + 1) : undefined };
-    }
-    const c = Array.from(arg);
-    if (c.length < 2 || /\s/.test(c[1])) return null;
-    const opcao = c[0] + c[1];
-    const resto = c.slice(2).join('');
-    if (resto === '') return { opcao, sep: '', valor: undefined };
-    // PLG-38: agrupamento de bandeiras conhecidas sem valor (`-vv`, `-vvv`, `-yv`): todas as letras são bandeira; não liga o estado.
-    if (c.slice(1).every((x) => LETRAS_DE_BANDEIRA.has(x))) return { opcao: arg, sep: '', valor: undefined, repetida: true };
-    // PLG-38: um traço só com mais de uma letra cujo nome INTEIRO (antes do `=`) é só letra minúscula e só palavras sensíveis conhecidas, sem sobra (`-accesskey S`, `-apitoken=S`, `-secret-key`): é o NOME
-    // de uma opção longa. O nome fica visível; o valor (colado depois do `=` ou o argumento seguinte) some. Com qualquer letra a mais (`-pmysecret`, `-ksecretabc`) o nome pode ser segredo colado: não é mostrado.
-    if (/^-[a-z][a-z_.-]+$/.test(nomeDoArg) && NOME_CONHECIDO_DE_UM_TRACO.test(nomeDoArg)) {
-      return { opcao: nomeDoArg, sep: temIgual ? '=' : '', valor: temIgual ? arg.slice(nomeDoArg.length + 1) : undefined };
-    }
-    const sep = resto.startsWith('=') ? '=' : '';
-    // PLG-38: qualquer outro `-xyz...` (`-pSEGREDO`, `-Xmx2g`, `-vp`, `-accessKey`) é ambíguo (valor colado à opção curta, ou nome longo de um traço). Ele inteiro vira valor colado (`-x<definir>`) E a opção
-    // espera o argumento seguinte, que também fica escondido (na dúvida, esconde; o falso positivo, como `-Xmx2g` e o argumento depois dele, é aceito). Só NÃO espera quando o valor já veio colado: tem `=` ou `:`
-    // no meio e algo depois dele. Terminar em `=` ou `:` (`-vp=`, `-accessKey:`, base64 com preenchimento `-kQWx==`) deixa o valor para o argumento seguinte. O que vem depois da segunda letra é valor colado e some
-    // (`-x<definir>`); a exceção é `-xnome=valor` (`-Dfoo=bar`: o nome, de até 32 caracteres, fica visível e o valor some); com valor vazio ou só `=` depois do primeiro `=` o argumento some inteiro. Com palavra sensível no nome (`-ksecretabc=1`) o nome também some.
-    return { opcao, sep, valor: resto.slice(sep.length), espera: !/[=:]/.test(arg) || /[=:]$/.test(arg), ocultar: temIgual && nomeSensivel(nomeDoArg) };
-  }
-  if (arg.startsWith('/') && !caminhoDeMaquina(arg)) {
-    const m = arg.match(/^(\/[^/\s:=]+)(?:([:=])([\s\S]*))?$/);
-    if (m) return { opcao: m[1], sep: m[2] ?? '', valor: m[3] };
-  }
-  return null;
-}
-
-export function argumentosDoMcp(args, sede, casa, marca) {
-  const saida = [];
-  let pendente = null; // o estado: a opção anterior (ou null), quando o próximo argumento é o valor dela
-  const OCULTO = { env: false, cabecalho: false, sensivel: false, seguro: false, estrita: false }; // depois de um argumento com cara de opção usado como valor: o seguinte ainda é lido pelo estado
-  // PLG-42: depois de um argumento com cara de opção que carrega caractere oculto (não dá para separar nome e valor, nem saber que opção era): o seguinte some por INTEIRO, como depois de opção sensível (e o estado continua se ele
-  // também for opção sensível, de ambiente ou de cabeçalho). Nunca o OCULTO, que copia o que parece claro (`https://h.io/S`, `~/S`, `@escopo/nome`) e filtra o resto.
-  const ESTRITO = { env: false, cabecalho: false, sensivel: true, seguro: false, estrita: true };
-  const opcaoDe = (nome) => {
-    const env = OPCOES_DE_ENV.has(nome);
-    const cabecalho = OPCOES_DE_CABECALHO.has(nome);
-    const sensivel = nomeSensivel(nome) || OPCOES_ESTRITAS_CURTAS.has(nome);
-    return { env, cabecalho, sensivel, seguro: OPCOES_SEGURAS.has(nome), estrita: env || cabecalho || sensivel };
-  };
-  // Com o estado ligado, só isto ainda é opção (e liga o estado de novo, com o nome visível): sensível, de ambiente ou de cabeçalho, e a forma `--x=valor`. Qualquer outra vira o valor.
-  const continuaComoOpcao = (o) => !o.escondido && (opcaoDe(o.opcao).estrita || (o.sep !== '' && o.valor !== undefined && o.valor !== ''));
-  const valorDe = (o, valor) => {
-    if (o.env) return soONomeDaVariavel(valor, marca);
-    if (o.cabecalho) return soONomeDoCabecalho(valor, marca);
-    if (o.sensivel) { marca.ajuste = true; return MARCA_DEFINIR; }
-    const t = tratarValor(valor, sede, casa, marca);
-    if (t.texto !== valor || t.claro || (o.seguro && !/^[-/]/.test(valor))) return t.texto; // valor com cara de opção (`-x`, `/x`) nunca passa só por a opção ser segura
-    marca.ajuste = true; // na dúvida, esconde
-    return MARCA_DEFINIR;
-  };
-  for (const arg of args) {
-    // Argumento que não é texto (número, nulo, objeto): sempre `<definir>`. Com o estado ligado ele é o VALOR da opção e o estado continua ligado para o seguinte (`--token 5 SEGREDO`).
-    // (Opção segura conhecida: o valor dela é um só; o segundo argumento já é lido como OCULTO, que não copia texto solto.)
-    if (typeof arg !== 'string') { marca.ajuste = true; saida.push(MARCA_DEFINIR); if (pendente?.seguro) pendente = OCULTO; continue; }
-    // O `--` não encerra as opções: o que vem depois é lido do mesmo jeito. Com o estado ligado ele é o VALOR da opção (`--api-key -- SEGREDO`): vira `<definir>` e o estado continua ligado.
-    if (arg === '--') {
-      if (pendente) { marca.ajuste = true; saida.push(MARCA_DEFINIR); if (pendente.seguro) pendente = OCULTO; continue; }
-      saida.push(arg); continue;
-    }
-    // PLG-42: o argumento (solto, valor de opção ou a própria opção) com qualquer caractere que carrega dados sem aparecer (`carregaDados`) vira `<definir>` por INTEIRO, com ou sem estado ligado. Feito SÓ de invisíveis e com o estado
-    // ligado, ele é o valor da opção como a string vazia (o estado continua ligado, salvo a opção segura, que passa a ler o seguinte como OCULTO). Com letra junto (`abc` + caracteres de tag) é um valor comum: o estado acaba, como numa
-    // palavra. Se parece opção (`-` ou `/` no começo), em qualquer posição do caractere oculto (colado ao nome, no meio, no fim), o seguinte some por inteiro (ESTRITO): pode ser o valor dela, e a opção real é desconhecida.
-    if (carregaDados(arg)) {
-      marca.ajuste = true;
-      saida.push(MARCA_DEFINIR);
-      if (pendente && soInvisivel(arg)) { if (pendente.seguro) pendente = OCULTO; } else pendente = /^[-/]/.test(arg) ? ESTRITO : null;
-      continue;
-    }
-    const o = lerOpcao(arg);
-    if (!o) { // palavra: é o valor da opção anterior, se houver; senão passa pelos filtros de estrutura
-      // PLG-38: com o estado ligado, a string VAZIA é o valor (vira `<definir>`) e o estado continua ligado para o seguinte (como o `--` e o não-texto); sem estado ela fica como está.
-      // PLG-39: o mesmo vale para a string só de espaço em branco (espaço, tabulação, quebra de linha, espaço de largura total): `--api-key " " S`.
-      // PLG-40: e para a string sem nenhum caractere de letra, número, pontuação ou símbolo (`INVISIVEL`: largura zero, controle, formato, marca, uso privado, separador...); a invisível que carrega dados já foi escondida antes (`carregaDados`).
-      if (pendente && soInvisivel(arg)) { marca.ajuste = true; saida.push(MARCA_DEFINIR); if (pendente.seguro) pendente = OCULTO; continue; }
-      saida.push(pendente ? valorDe(pendente, arg) : tratarValor(arg, sede, casa, marca).texto);
-      pendente = null;
-      continue;
-    }
-    if (pendente && !continuaComoOpcao(o)) { // estado ligado: o argumento seguinte É o valor, mesmo que pareça opção (na dúvida, esconde)
-      saida.push(valorDe(pendente, arg));
-      pendente = OCULTO; // o que vem depois também é lido pelo estado: nunca sai solto, em claro
-      continue;
-    }
-    if (o.escondido) { marca.ajuste = true; saida.push(MARCA_DEFINIR); pendente = OCULTO; continue; }
-    const info = opcaoDe(o.opcao);
-    if (o.valor === undefined || o.valor === '') { // sem valor colado (ou `--x=` com `=` vazio): o valor, se houver, é o argumento seguinte
-      saida.push(arg);
-      const bandeira = o.valor === undefined && (o.repetida === true || BANDEIRAS_SEM_VALOR.has(o.opcao) || o.opcao.startsWith('--no-'));
-      pendente = bandeira ? null : info;
-      continue;
-    }
-    if (o.ocultar) marca.ajuste = true;
-    saida.push(`${o.opcao}${o.sep}${o.ocultar ? MARCA_DEFINIR : valorDe(info, o.valor)}`);
-    pendente = o.espera ? info : null; // PLG-38: `-xyz` ambíguo (valor colado OU nome longo de um traço): o argumento seguinte também é lido como valor
-  }
-  return saida;
-}
-
-function servidorMcp(nome, def, sede, casa) {
+function servidorMcp(nome, def, sede, casa, argumentosBeta = null) {
   const marca = { ajuste: false };
   const s = { nome };
   const d = ehObjeto(def) ? def : {};
   if (!ehObjeto(def)) marca.ajuste = true;
-  const tipo = typeof d.type === 'string' && /^[a-z]{1,10}$/.test(d.type) ? d.type : (typeof d.url === 'string' ? 'http' : 'stdio');
+  const ambiguo = d.type === undefined && typeof d.url === 'string' && d.command !== undefined;
+  const tipoConhecido = !ambiguo && (d.type === undefined || TIPOS_DE_SERVIDOR_MCP.includes(d.type));
+  const tipo = !tipoConhecido ? TIPO_DESCONHECIDO : d.type ?? (typeof d.url === 'string' ? 'http' : 'stdio');
+  if (!tipoConhecido) marca.ajuste = true;
+  const local = tipoConhecido ? tipo === 'stdio' : !(typeof d.url === 'string' && d.command === undefined);
   s.tipo = tipo;
-  if (tipo === 'stdio') {
-    s.comando = typeof d.command === 'string' ? argumentosDoMcp([d.command], sede, casa, marca)[0] : null;
-    if (typeof d.command !== 'string') marca.ajuste = true;
+  if (local) {
+    const cmd = comandoDoMapa(d.command, sede, casa);
+    s.comando = cmd.comando;
+    if (cmd.ajuste) marca.ajuste = true;
     if (d.args !== undefined && !Array.isArray(d.args)) marca.ajuste = true;
     const args = lista(d.args);
-    s.argumentos = argumentosDoMcp(args, sede, casa, marca);
+    if (argumentosBeta) s.argumentos = argumentosBeta(args, sede, casa, marca); // BETA, só com `--argumentos-beta`
+    else {
+      s.argumentos_omitidos = args.length;
+      if (args.length > 0) marca.ajuste = true;
+    }
   } else {
-    const u = urlSegura(d.url);
+    const u = urlDoServidor(d.url);
     s.url = u ? u.url : null;
-    if (!u || u.ajuste) marca.ajuste = true; // a parte depois do `?`, usuário e senha saem do arquivo
+    if (!u || u.ajuste) marca.ajuste = true; // a parte depois do `?`, usuário, senha e o trecho de caminho fora da lista de permissão saem do arquivo
     s.cabecalhos = ehObjeto(d.headers) ? Object.keys(d.headers).sort() : [];
     if (s.cabecalhos.length > 0) marca.ajuste = true;
+    if (d.command !== undefined || d.args !== undefined) marca.ajuste = true; // `type` http/sse explícito com comando ou argumentos junto: eles não entram, mas não somem sem marca
   }
   s.variaveis = ehObjeto(d.env) ? Object.keys(d.env).sort() : [];
   s.precisa_ajuste = marca.ajuste || s.variaveis.length > 0 || (s.cabecalhos?.length ?? 0) > 0;
@@ -857,16 +593,286 @@ function ferramentasDaMaquina(d, plataforma) {
     if (!v) continue;
     achadas.push({ nome: f.nome, versao_minima: minimaDe(v.versao, f.teto), instalar: tabela[f.nome] ?? null });
   }
+  return [...achadas, ...ferramentasOpcionais(d, gerenciador)];
+}
+
+// Ferramentas OPCIONAIS (as dos chats de vídeo e de documentos). Entram no mapa SÓ se detectadas nesta máquina, e só com o texto desta tabela fixa
+// (`versao_minima`, `instalar`, `nota`); da máquina vem apenas a versão detectada, e só se bater `VERSAO_DETECTADA_RE`. Como detectar também é da tabela:
+// programa no PATH (`programa`), módulo Python achado pelo `python` do PATH (`python`, com um código fixo que só imprime a versão do pacote depois da marca
+// `intoca-versao:`), ou o `markitdown` pela variável INTOCA_MARKITDOWN ou pelo PATH em todas as unidades (no Windows, o aviso do hook só olha a unidade
+// do sistema; só olha o disco, não roda o programa, e por isso não tem versão). O `restaurar` nunca as instala: a que falta vira passo da pessoa, com o `instalar` DESTA tabela (nunca o do arquivo).
+export const VERSAO_DETECTADA_RE = /^[0-9][0-9A-Za-z.+-]{0,24}$/;
+const INSTALAR_PIP_ISOLADO = 'pip num ambiente isolado (venv), com a versão fixada';
+export const FERRAMENTAS_OPCIONAIS = [
+  { nome: 'ffmpeg', como: 'programa', comando: 'ffmpeg', args: ['-version'], versao_minima: '6',
+    instalar: { winget: 'winget install Gyan.FFmpeg', brew: 'brew install ffmpeg', apt: 'sudo apt install -y ffmpeg', dnf: 'sudo dnf install -y ffmpeg', pacman: 'sudo pacman -S --noconfirm ffmpeg' } },
+  { nome: 'yt-dlp', como: 'programa', comando: 'yt-dlp', args: ['--version'], versao_minima: '2025.1',
+    instalar: { winget: 'winget install yt-dlp.yt-dlp', brew: 'brew install yt-dlp', apt: 'sudo apt install -y yt-dlp', dnf: 'sudo dnf install -y yt-dlp', pacman: 'sudo pacman -S --noconfirm yt-dlp' } },
+  { nome: 'faster-whisper', como: 'python', modulo: 'faster_whisper', pacote: 'faster-whisper', versao_minima: '1.1', instalar: `${INSTALAR_PIP_ISOLADO}: pip install faster-whisper`,
+    nota: 'a versão do PyAV (pacote av) precisa ser a que funciona com esta do faster-whisper: não atualize o av por fora; se a transcrição quebrar depois de uma atualização, volte o av para a versão de antes' },
+  { nome: 'markitdown', como: 'markitdown', versao_minima: '0.1.9', instalar: `${INSTALAR_PIP_ISOLADO}, pelo roteiro de docs/leitura-de-documentos.md (variável INTOCA_MARKITDOWN)` },
+];
+const MARCA_DA_VERSAO = 'intoca-versao:';
+const codigoDoModulo = (f) => `import importlib.util as u, importlib.metadata as m; print(${JSON.stringify(MARCA_DA_VERSAO)} + m.version(${JSON.stringify(f.pacote)})) if u.find_spec(${JSON.stringify(f.modulo)}) else None`;
+const versaoDetectada = (t) => (typeof t === 'string' && VERSAO_DETECTADA_RE.test(t) ? t : null);
+const instalarOpcional = (f, gerenciador) => (typeof f.instalar === 'string' ? f.instalar : (gerenciador && Object.hasOwn(f.instalar, gerenciador) ? f.instalar[gerenciador] : null));
+
+// Detecta uma ferramenta opcional. Devolve { versao } (versão null se não veio no formato) ou null (não detectada).
+function detectarOpcional(d, f) {
+  if (f.como === 'markitdown') {
+    let tem = false;
+    try { tem = (d.markitdown ?? (() => markitdownDisponivel(process.env)))() === true; } catch { tem = false; }
+    return tem ? { versao: null } : null;
+  }
+  if (f.como === 'programa') {
+    const r = d.rodar(f.comando, f.args, { tempo: 30000 });
+    if (r.status !== 0) return null;
+    return { versao: versaoDetectada(numeroDaVersao(primeiraLinha(r.stdout || r.stderr))) };
+  }
+  for (const python of ['python', 'python3']) {
+    const r = d.rodar(python, ['-I', '-c', codigoDoModulo(f)], { tempo: 30000 });
+    const linha = r.status === 0 ? primeiraLinha(r.stdout) : '';
+    if (linha.startsWith(MARCA_DA_VERSAO)) return { versao: versaoDetectada(linha.slice(MARCA_DA_VERSAO.length)) };
+  }
+  return null;
+}
+
+function ferramentasOpcionais(d, gerenciador) {
+  const achadas = [];
+  for (const f of FERRAMENTAS_OPCIONAIS) {
+    const v = detectarOpcional(d, f);
+    if (!v) continue;
+    achadas.push({ nome: f.nome, versao_minima: f.versao_minima, instalar: instalarOpcional(f, gerenciador), versao: v.versao, ...(f.nota ? { nota: f.nota } : {}) });
+  }
   return achadas;
+}
+
+// ------------------------------------------------------------ tarefas agendadas (o id, a descrição e, só se a pessoa declarou, o horário; nunca o texto da tarefa)
+// Cada tarefa é uma pasta `<pasta do Claude>/scheduled-tasks/<id>/` com um `SKILL.md`. Entra o `id` (o nome da pasta) só se bater `ID_DE_TAREFA`
+// (senão a tarefa é ignorada), e a `description` do cabeçalho (frontmatter) só se `descricaoPermitida` aceitar; senão `<omitido>`, com `precisa_ajuste`.
+// O arquivo é lido inteiro (até 64 KB) para achar o fecho do cabeçalho, mas só o cabeçalho é usado: o corpo (o texto da tarefa, que cita pastas, projetos
+// e às vezes dados) não é copiado para o mapa. O horário (cron) NÃO está na pasta do Claude (o app de desktop o guarda nos dados dele, num formato interno, que o
+// plugin não lê): ele só entra se a pessoa o declara por execução (`--horarios=`, ver `validarHorarios`), como as listas declaradas.
+export const ID_DE_TAREFA = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const CAMINHO_DO_ID_DE_TAREFA = /^tarefas_agendadas\[\d+\]\.id$/; // o único campo isento da varredura de chave (ver `varrer`)
+const LIMITE_DA_TAREFA = 65536;
+const MAXIMO_DE_TAREFAS = 100;
+const URL_NO_TEXTO = /[A-Za-z][A-Za-z0-9+.-]*:\/\/|\bwww\.|[A-Za-z0-9.-]+\.(?:com|net|org|io|dev|app|ai|br|test|invalid)(?:[/:]|\b)/i;
+const ARROBA_NO_TEXTO = /\S@\S/; // e-mail, `user@host` (sem ponto), `pacote@versão`: qualquer `@` colado dos dois lados nega a descrição
+// Caminho na descrição, além de `caminhoDeMaquina`: `~/` e `~\`, as pastas Users e home entre barras de qualquer tipo (`\Users\`, `\home\`, em qualquer caixa) e a raiz de unidade
+// à moda do Git Bash (`/c/Users`, `/d/projetos`). O que sobra (pasta relativa comum, `Documentos/cliente-x`) passa: limite dito.
+const CAMINHO_NA_DESCRICAO = /~[\\/]|[\\/](?:users|home)[\\/]|(?<![\w.~-])\/[a-z]\/(?=\S)/i;
+// Invisível ou separador que não é o espaço comum: todo `\p{Z}` menos U+0020 (NBSP, U+2028...), formato `\p{Cf}`, controle `\p{Cc}` e os preenchedores
+// sem largura (U+115F, U+1160, U+3164, U+FFA0, U+2800).
+const INVISIVEL_NA_DESCRICAO = /(?! )\p{Z}|\p{Cf}|\p{Cc}|[\u115F\u1160\u3164\uFFA0\u2800]/u;
+const descricaoComForma = (v) => caminhoDeMaquina(v) || CAMINHO_NA_DESCRICAO.test(v) || URL_NO_TEXTO.test(v) || ARROBA_NO_TEXTO.test(v) || textoComSegredo(v);
+
+// A descrição entra só se for uma linha de até 200 caracteres, sem invisível nem separador fora do espaço comum, sem caminho (de máquina, `~/`,
+// `\Users\`, `/c/...`), sem URL, sem `@` entre caracteres (e-mail, `user@host`) e sem cara de segredo; os filtros de forma rodam também sobre a forma NFKC
+// (o `＠` de largura total vira `@`). Devolve o texto ou null. LIMITE (dito no doc, na skill, no README e no CHANGELOG): é texto livre filtrado por
+// HEURÍSTICA, não lista de permissão; nome de pessoa ou de cliente, CPF, telefone, IP, nome de máquina da rede (`servidor.local`, `host-interno:8080`),
+// pasta relativa (`Documentos/cliente-x`) e afins PASSAM. Quem confere é a pessoa, lendo o `texto_a_gravar` antes do "sim".
+export function descricaoPermitida(t) {
+  if (typeof t !== 'string') return null;
+  const v = t.trim();
+  if (v === '' || v.length > 200 || INVISIVEL_NA_DESCRICAO.test(v)) return null;
+  if (descricaoComForma(v) || descricaoComForma(v.normalize('NFKC'))) return null;
+  return v;
+}
+
+// O valor da chave `description` no cabeçalho `---` ... `---` (só ele; o corpo não é olhado). Bloco (`|`, `>`) ou valor que continua na linha de baixo:
+// não é uma linha, então null. Aspas simples ou duplas, como no YAML.
+function descricaoDoCabecalho(texto) {
+  const linhas = String(texto).replace(/^\uFEFF/, '').split(/\r?\n/);
+  if (linhas[0]?.trim() !== '---') return null;
+  // O cabeçalho é SÓ o que fica entre o `---` da primeira linha e o próximo `---`. Sem o fecho, não há cabeçalho: um `description:` do corpo (o texto
+  // da tarefa) nunca é lido como descrição.
+  const fecho = linhas.findIndex((l, i) => i > 0 && l.trim() === '---');
+  if (fecho < 0) return null;
+  // Um `---` mais abaixo (régua de markdown no fim do corpo) não fecha um cabeçalho que não existe: toda linha entre os dois tem de ter forma de
+  // cabeçalho (chave, comentário, linha em branco ou continuação recuada). Uma linha de texto corrido no meio: não há cabeçalho, nem descrição.
+  if (linhas.slice(1, fecho).some((l) => !/^(?:\s*|\s*#.*|[A-Za-z_][\w-]*:(?:\s.*)?|\s+\S.*)$/.test(l))) return null;
+  for (let i = 1; i < fecho; i += 1) {
+    const l = linhas[i];
+    const m = l.match(/^description:(.*)$/);
+    if (!m) continue;
+    const prox = i + 1 < fecho ? linhas[i + 1] : '';
+    if (/^\s+\S/.test(prox)) return null; // continua na linha de baixo
+    const v = m[1].trim();
+    if (v === '' || /^[|>]/.test(v)) return null;
+    if (v.startsWith("'")) return v.length >= 2 && v.endsWith("'") ? v.slice(1, -1).replace(/''/g, "'") : null;
+    if (v.startsWith('"')) { try { const p = JSON.parse(v); return typeof p === 'string' ? p : null; } catch { return null; } }
+    return v.replace(/\s+#.*$/, '');
+  }
+  return null;
+}
+
+// `ignoradas` (opcional) recebe as CONTAGENS do que ficou de fora (nunca o nome): id fora do padrão, pasta que é link ou arquivo, e o que passou do limite.
+function pastasDeTarefas(pastaClaude, ignoradas = null) {
+  const pasta = join(pastaClaude, 'scheduled-tasks');
+  let nomes = [];
+  try {
+    if (!lstatSync(pasta).isDirectory()) return [];
+    nomes = readdirSync(pasta);
+  } catch { return []; }
+  const conta = (k) => { if (ignoradas) ignoradas[k] = (ignoradas[k] ?? 0) + 1; };
+  const ids = [];
+  for (const id of nomes.sort()) {
+    if (!ID_DE_TAREFA.test(id)) { conta('fora_do_padrao'); continue; } // id fora do padrão: a tarefa é ignorada
+    try { if (!lstatSync(join(pasta, id)).isDirectory()) { conta('link_ou_arquivo'); continue; } } catch { conta('link_ou_arquivo'); continue; } // link ou arquivo: não é uma tarefa
+    if (ids.length >= MAXIMO_DE_TAREFAS) { conta('alem_do_limite'); continue; }
+    ids.push(id);
+  }
+  return ids.map((id) => ({ id, arquivo: join(pasta, id, 'SKILL.md') }));
+}
+
+const FRASES_DAS_IGNORADAS = {
+  fora_do_padrao: (n) => `${n} tarefa(s) agendada(s) com o nome da pasta fora do padrão (só letras minúsculas, números e hífen, até 64) ficaram de fora do mapa`,
+  link_ou_arquivo: (n) => `${n} item(ns) da pasta de tarefas agendadas que são link ou arquivo (não pasta) ficaram de fora do mapa`,
+  alem_do_limite: (n) => `${n} tarefa(s) agendada(s) passaram do limite de ${MAXIMO_DE_TAREFAS} e ficaram de fora do mapa`,
+  sem_descricao_lida: (n) => `${n} tarefa(s) agendada(s) com o SKILL.md maior que ${LIMITE_DA_TAREFA / 1024} KB, que é link ou que não é arquivo comum: a descrição não foi lida (ficou <omitido>)`,
+};
+
+// `avisos` (opcional) recebe uma frase por motivo, só com a contagem.
+function tarefasDaMaquina(pastaClaude, avisos = null) {
+  const ignoradas = {};
+  const tarefas = [];
+  for (const { id, arquivo } of pastasDeTarefas(pastaClaude, ignoradas)) {
+    let descricao = null;
+    try {
+      const info = lstatSync(arquivo);
+      if (info.isFile() && info.size <= LIMITE_DA_TAREFA) descricao = descricaoPermitida(descricaoDoCabecalho(readFileSync(arquivo, 'utf8')));
+      else ignoradas.sem_descricao_lida = (ignoradas.sem_descricao_lida ?? 0) + 1;
+    } catch { descricao = null; }
+    tarefas.push({ id, descricao: descricao ?? MARCA_OMITIDO, precisa_ajuste: descricao === null });
+  }
+  if (avisos) for (const [k, n] of Object.entries(ignoradas)) avisos.push(FRASES_DAS_IGNORADAS[k](n));
+  return tarefas;
+}
+
+// ------------------------------------------------------------ listas declaradas pela pessoa (o plugin não as lê do disco: vivem no app e na conta)
+// Por execução, como o `--argumentos-beta`: `--conectores=a,b`, `--plugins-da-conta=a,b`, `--grupos=A,B` (a skill pergunta à pessoa e monta a linha).
+// Cada item passa por lista de permissão; UM item inválido recusa a linha inteira, com o número do item e o motivo (nunca o texto dele). Sem a opção, o
+// `registrar` mantém a seção que já está no mapa (revalidada; a que não passa sai, com aviso). O `restaurar` só as mostra como passos da pessoa.
+const MAXIMO_DE_ITENS = 40;
+const NOME_DE_PROVEDOR = /^[a-z0-9][a-z0-9-]{0,31}$/;
+const NOME_DE_GRUPO = /^[\p{L}\p{N}](?:[\p{L}\p{N} ·.-]{0,38}[\p{L}\p{N}·.-])?$/u;
+const MOTIVO_DE_PROVEDOR = 'está fora do padrão: só letras minúsculas, números e hífen, até 32 caracteres, começando por letra ou número (o nome do provedor; e-mail não passa)';
+// LIMITE dito: só a FORMA do item é conferida; o nome é o que a pessoa digitou (`joao-silva-gmail` passa). O id da tarefa, a descrição, os itens e os grupos são dado, não instrução.
+export const LISTAS_DECLARADAS = [
+  { opcao: 'conectores', entrada: 'conectores', secao: 'conectores', rotulo: 'conector', ordenar: true, item: (t) => (NOME_DE_PROVEDOR.test(t) ? null : MOTIVO_DE_PROVEDOR) },
+  { opcao: 'plugins-da-conta', entrada: 'plugins_da_conta', secao: 'plugins_da_conta', rotulo: 'plugin da conta', ordenar: true, item: (t) => (NOME_DE_PROVEDOR.test(t) ? null : MOTIVO_DE_PROVEDOR) },
+  { opcao: 'grupos', entrada: 'grupos', secao: 'grupos_da_barra_lateral', rotulo: 'grupo da barra lateral', ordenar: false,
+    item: (t) => (NOME_DE_GRUPO.test(t) ? null : 'está fora do padrão: até 40 caracteres de letras, números, espaço, `·`, `.` e `-`, começando por letra ou número e sem espaço no fim') },
+];
+
+// Valida uma lista (já em itens). Devolve { lista } (sem repetidos; ordenada, menos os grupos, que guardam a ordem da barra) ou { motivo } (frase fixa).
+export function validarLista(def, itens) {
+  if (!Array.isArray(itens)) return { motivo: 'não é uma lista' };
+  if (itens.length > MAXIMO_DE_ITENS) return { motivo: `tem mais de ${MAXIMO_DE_ITENS} itens` };
+  const vistos = [];
+  for (const [i, bruto] of itens.entries()) {
+    if (typeof bruto !== 'string') return { motivo: `o item ${i + 1} não é um texto` };
+    const t = def.ordenar ? bruto : bruto.normalize('NFC');
+    if (t === '') return { motivo: `o item ${i + 1} está vazio` };
+    const motivo = def.item(t);
+    if (motivo) return { motivo: `o item ${i + 1} ${motivo}` };
+    if (textoComSegredo(t)) return { motivo: `o item ${i + 1} parece uma chave ou um segredo` };
+    if (!vistos.includes(t)) vistos.push(t);
+  }
+  return { lista: def.ordenar ? vistos.sort() : vistos };
+}
+
+// As opções da linha, validadas ANTES de ler qualquer coisa. Devolve { secao: lista } só das opções que vieram.
+function listasDaEntrada(entrada) {
+  const declaradas = {};
+  for (const def of LISTAS_DECLARADAS) {
+    const v = entrada[def.entrada];
+    if (v === undefined) continue;
+    if (typeof v !== 'string') throw new Recusa('lista-recusada', `a lista de --${def.opcao} foi recusada inteira: ela precisa vir como texto separado por vírgulas. Nada foi lido nem gravado`);
+    const r = validarLista(def, v === '' ? [] : v.split(','));
+    if (r.motivo) throw new Recusa('lista-recusada', `a lista de --${def.opcao} foi recusada inteira: ${r.motivo}. O item não é mostrado; corrija a linha e rode de novo. Nada foi lido nem gravado`, { opcao: def.opcao });
+    declaradas[def.secao] = r.lista;
+  }
+  return declaradas;
+}
+
+// ------------------------------------------------------------ o horário das tarefas agendadas, declarado por execução (o plugin não o lê do disco)
+// `--horarios=<id>=<cron>;<id>=<cron>`: `;` entre as tarefas e `=` entre o id e o horário (o cron tem espaços e vírgulas, por isso a vírgula não separa). A skill pergunta,
+// chama a ferramenta `list_scheduled_tasks` do app SE ela existir (o script não fala com o app) e monta a linha só com `taskId` e `cronExpression`. O que vem da ferramenta é
+// validado SÓ por forma (o plugin não confere que o cron "é o da tarefa": a pessoa confere o `texto_a_gravar`): o id tem o alfabeto de `ID_DE_TAREFA` e é de uma tarefa que
+// existe na pasta do Claude desta máquina; o cron tem 5 campos separados por espaço, cada um só de dígitos, `*`, `/`, vírgula e hífen, até 64 caracteres no total; no máximo 100
+// itens; sem id repetido. UM item inválido recusa a linha inteira, com o número do item e uma frase fixa (nunca o texto dele). O fuso não é gravado. Sem a opção, o `registrar`
+// mantém o `horario` de cada tarefa que ainda existe (revalidado; o que não passa sai, com aviso só da contagem); a opção vazia (`--horarios=`) apaga todos.
+const MAXIMO_DE_HORARIOS = 100;
+const FORMA_DO_CRON = /^[0-9*/, -]{1,64}$/;
+const CAMPO_DO_CRON = /^[0-9*/,-]+$/;
+export const cronValido = (v) => typeof v === 'string' && FORMA_DO_CRON.test(v) && v.split(' ').length === 5 && v.split(' ').every((campo) => CAMPO_DO_CRON.test(campo));
+
+// Valida os itens da linha (já separados por `;`). `existentes` (opcional) é o conjunto de ids das tarefas desta máquina. Devolve { mapa } (id → cron) ou { motivo } (frase fixa).
+export function validarHorarios(itens, existentes = null) {
+  if (!Array.isArray(itens)) return { motivo: 'não é uma lista' };
+  if (itens.length > MAXIMO_DE_HORARIOS) return { motivo: `tem mais de ${MAXIMO_DE_HORARIOS} itens` };
+  const mapa = new Map();
+  for (const [i, bruto] of itens.entries()) {
+    const n = i + 1;
+    if (typeof bruto !== 'string' || bruto === '') return { motivo: `o item ${n} está vazio` };
+    const corte = bruto.indexOf('=');
+    if (corte < 0) return { motivo: `o item ${n} não tem o formato <id>=<cron> (o id e o horário se separam com "=", e as tarefas com ";")` };
+    const id = bruto.slice(0, corte);
+    const cron = bruto.slice(corte + 1);
+    if (!ID_DE_TAREFA.test(id)) return { motivo: `o item ${n} tem um id de tarefa fora do padrão (só letras minúsculas, números e hífen, até 64 caracteres)` };
+    if (!cronValido(cron)) return { motivo: `o item ${n} tem um horário fora do padrão (5 campos separados por um espaço, cada um só com números, *, /, vírgula e hífen; até 64 caracteres no total)` };
+    if (existentes && !existentes.has(id)) return { motivo: `a tarefa do item ${n} não existe nesta máquina` };
+    if (mapa.has(id)) return { motivo: `o id do item ${n} está repetido` };
+    mapa.set(id, cron);
+  }
+  return { mapa };
+}
+
+// A linha da opção, validada ANTES de ler qualquer coisa (só a forma). Devolve undefined (sem a opção) ou o texto já separado.
+function horariosDaEntrada(entrada) {
+  const v = entrada.horarios;
+  if (v === undefined) return undefined;
+  if (typeof v !== 'string') throw new Recusa('horarios-recusados', 'a linha de --horarios foi recusada inteira: ela precisa vir como texto, tarefas separadas por ";". Nada foi lido nem gravado');
+  const itens = v === '' ? [] : v.split(';');
+  const r = validarHorarios(itens);
+  if (r.motivo) throw new Recusa('horarios-recusados', `a linha de --horarios foi recusada inteira: ${r.motivo}. O item não é mostrado; corrija a linha e rode de novo. Nada foi lido nem gravado`, { opcao: 'horarios' });
+  return itens;
+}
+
+// Depois de ler a máquina: o mesmo teste, agora com as tarefas que existem aqui. Devolve o mapa id → cron (vazio se a linha era vazia).
+function horariosDeclarados(itens, tarefas) {
+  const r = validarHorarios(itens, new Set(tarefas.map((t) => t.id)));
+  if (r.motivo) throw new Recusa('horarios-recusados', `a linha de --horarios foi recusada inteira: ${r.motivo}. O item não é mostrado; corrija a linha e rode de novo. Nada foi gravado`, { opcao: 'horarios' });
+  return r.mapa;
+}
+
+// Põe o `horario` em cada tarefa: o declarado na linha (o que não está na linha fica sem horário) ou, sem a opção, o do mapa anterior, revalidado. O campo fica ao lado da `descricao`.
+function comHorarios(ambiente, declarados, anterior, avisos) {
+  let invalidos = 0;
+  const anteriores = ehObjeto(anterior) && Array.isArray(anterior.tarefas_agendadas) ? anterior.tarefas_agendadas : [];
+  const tarefas = ambiente.tarefas_agendadas.map((t) => {
+    let cron = null;
+    if (declarados) cron = declarados.get(t.id) ?? null;
+    else {
+      const antes = anteriores.find((x) => ehObjeto(x) && x.id === t.id);
+      if (antes && antes.horario !== undefined) { if (cronValido(antes.horario)) cron = antes.horario; else invalidos += 1; }
+    }
+    return cron === null ? t : { id: t.id, descricao: t.descricao, horario: cron, precisa_ajuste: t.precisa_ajuste };
+  });
+  if (invalidos > 0) avisos.push(`${invalidos} horário(s) de tarefa do mapa anterior não passaram na validação e não foram mantidos: declare-os de novo com --horarios=`);
+  return { ...ambiente, tarefas_agendadas: tarefas };
 }
 
 // ------------------------------------------------------------ passos que são da pessoa
 
 export const PASSOS_DA_PESSOA = [
   'Entrar na conta do Claude (login). O plugin nunca digita senha nem código.',
-  'Reconectar os conectores do claude.ai (e-mail, agenda, arquivos e outros) em Configurações > Conectores.',
+  'Reconectar os conectores do claude.ai (e-mail, agenda, arquivos e outros) em Configurações > Conectores (a lista que você declarou, se houver, está em `conectores`; o plugin nunca conecta).',
   'Preencher o `.env` de cada projeto a partir do `.env.example`: o valor é só da pessoa; o plugin nunca o lê nem o grava.',
-  'Recriar as tarefas agendadas que existiam (a lista de tarefas não está neste arquivo).',
+  'Recriar as tarefas agendadas listadas em `tarefas_agendadas`: o mapa guarda o id, a descrição e, se você declarou, o horário (formato cron do app, sem o fuso); o texto da tarefa não fica no mapa, e o plugin nunca cria tarefa.',
+  'Instalar pelo /plugin os plugins da conta (lista em `plugins_da_conta`, se declarada) e recriar os grupos da barra lateral (lista em `grupos_da_barra_lateral`, se declarada).',
   'Aprovar a confiança de cada pasta na primeira abertura (o Claude pergunta uma vez por pasta).',
   'Autorizar de novo, em `/mcp`, os servidores MCP remotos que pedem login (a autorização é da conta e não vai neste arquivo).',
 ];
@@ -887,12 +893,24 @@ function textoComSegredo(t) {
   return pareceSegredo(t);
 }
 
+// O id de uma tarefa agendada (o nome da pasta, já no alfabeto fechado `ID_DE_TAREFA`) dispensa SÓ a heurística do texto corrido longo (`COM_CARA_DE_CHAVE`):
+// um nome longo com hífen e dígito não é chave. Os padrões de ficha conhecida (prefixos como `sk-`, `xoxb-`) e o analisador do Vigia continuam valendo.
+// A mesma regra vale para MOSTRAR o id (diff do `registrar`, plano do `restaurar`): o id que passa aparece inteiro; o outro, como `visivel` mostraria.
+const idDeTarefaComChave = (v) => PADROES_DE_CHAVE.some((p) => p.test(v)) || pareceSegredo(v);
+const idDeTarefaValido = (v) => typeof v === 'string' && ID_DE_TAREFA.test(v) && !idDeTarefaComChave(v);
+// O que não passa em `idDeTarefaValido` (um id de mapa anterior adulterado: fora do alfabeto, com ficha) NUNCA é repetido no diff: sai `(item fora do padrão)`.
+export const idDeTarefaVisivel = (v) => (idDeTarefaValido(v) ? v : '(item fora do padrão)');
+
 // Anda por todo o dado e devolve só os CAMINHOS (nomes de campo) dos valores suspeitos; o valor nunca sai daqui.
 export function varrer(dado, caminho = '') {
   const achados = [];
   const visita = (v, c, chave) => {
     if (typeof v === 'string') {
       if (chave === 'versao' && /^[0-9a-f]{40,64}$/.test(v)) return; // versão de plugin que é o hash de um commit: não é segredo
+      // O id de uma tarefa agendada já passou pelo alfabeto fechado `ID_DE_TAREFA` (é o nome da pasta): um id longo com hífen e dígito não é chave. A isenção é
+      // SÓ deste campo, por caminho exato, só se o valor ainda bater o alfabeto, e só da heurística do texto longo (ver `idDeTarefaComChave`: os prefixos de
+      // ficha conhecida continuam recusando); nenhum outro campo ganha isenção. LIMITE dito: nome de tarefa longo, sem prefixo de ficha, passa.
+      if (CAMINHO_DO_ID_DE_TAREFA.test(c) && ID_DE_TAREFA.test(v)) { if (idDeTarefaComChave(v)) achados.push(c); return; }
       if (textoComSegredo(v) || (chave === 'id' && v.split(SEPARADOR_DE_ID).some(parteDeIdComCaraDeChave))) achados.push(c || '(raiz)'); // o id `nome@catálogo` também por parte
       return;
     }
@@ -967,7 +985,8 @@ function montarAmbiente(entrada, d) {
   }
 
   const brutosMcp = { ...(ehObjeto(bruto.settings.mcpServers) ? bruto.settings.mcpServers : {}), ...bruto.mcpDoUsuario };
-  const servidores = Object.keys(brutosMcp).sort().map((n) => servidorMcp(n, brutosMcp[n], sede, c.casa));
+  const beta = entrada.argumentos_beta === true ? d.argumentosBeta : null; // BETA por execução: nunca lido do mapa nem de outro lugar
+  const servidores = Object.keys(brutosMcp).sort().map((n) => servidorMcp(n, brutosMcp[n], sede, c.casa, beta));
 
   const perm = ehObjeto(bruto.settings.permissions) ? bruto.settings.permissions : {};
   const permissoes = { modo: typeof perm.defaultMode === 'string' && /^[A-Za-z]{1,30}$/.test(perm.defaultMode) ? perm.defaultMode : 'default', allow: lista(perm.allow).length, ask: lista(perm.ask).length, deny: lista(perm.deny).length };
@@ -981,34 +1000,87 @@ function montarAmbiente(entrada, d) {
     hooks: hooksDoSettings(bruto.settings),
     permissoes,
     ferramentas: ferramentasDaMaquina(d, c.plataforma),
+    tarefas_agendadas: tarefasDaMaquina(c.pastaClaude, bruto.avisos),
     passos_da_pessoa: PASSOS_DA_PESSOA,
   };
-  return { ambiente, sede, avisosDeLeitura: bruto.avisos, contagens: { catalogos: catalogos.length, plugins: plugins.length, servidores_mcp: servidores.length, hooks: ambiente.hooks.length, ferramentas: ambiente.ferramentas.length } };
+  return { ambiente, sede, avisosDeLeitura: bruto.avisos, contagens: { catalogos: catalogos.length, plugins: plugins.length, servidores_mcp: servidores.length, hooks: ambiente.hooks.length, ferramentas: ambiente.ferramentas.length, tarefas_agendadas: ambiente.tarefas_agendadas.length } };
+}
+
+// As listas declaradas entram antes de `passos_da_pessoa` (a ordem das seções no arquivo fica estável): a da linha, se veio; senão a do mapa anterior,
+// revalidada (a que não passa sai, com aviso). Lista que nunca foi declarada não aparece.
+function comListasDeclaradas(ambiente, declaradas, anterior, avisos) {
+  const { passos_da_pessoa: passos, ...resto } = ambiente;
+  const saida = { ...resto };
+  for (const def of LISTAS_DECLARADAS) {
+    if (Object.hasOwn(declaradas, def.secao)) { saida[def.secao] = declaradas[def.secao]; continue; }
+    if (!ehObjeto(anterior) || anterior[def.secao] === undefined) continue;
+    const r = validarLista(def, anterior[def.secao]);
+    if (r.motivo) avisos.push(`a lista ${def.secao} do mapa anterior não passou na validação (${r.motivo}) e não foi mantida: declare-a de novo com --${def.opcao}=`);
+    else saida[def.secao] = r.lista;
+  }
+  saida.passos_da_pessoa = passos;
+  return saida;
 }
 
 const CABECALHO = [
   '# Mapa do ambiente do Claude desta pessoa (InToca Sede): o mínimo para o plugin refazê-lo numa máquina nova.',
-  '# Gerado por `/intoca:ambiente registrar`. Valores de env, de cabeçalho e de opções sensíveis nunca entram (só os nomes); sem caminho de máquina. Confira o diff antes do commit.',
+  '# Gerado por `/intoca:ambiente registrar`. Valores de env e de cabeçalho nunca entram (só os nomes); argumentos de servidor MCP não entram (só o número deles); sem caminho de máquina. Confira o diff antes do commit.',
+  '# Tarefas agendadas: o id, a descrição e, se a pessoa declarou, o horário em formato cron do app, sem o fuso (nunca o texto da tarefa). Conectores, plugins da conta e grupos: listas que a pessoa declarou.',
   '# Não edite à mão sem conferir `docs/ambiente.md`.',
   '',
 ].join('\n');
+const CABECALHO_BETA = [
+  '# Mapa do ambiente do Claude desta pessoa (InToca Sede): o mínimo para o plugin refazê-lo numa máquina nova.',
+  '# Gerado por `/intoca:ambiente registrar --argumentos-beta`: os argumentos de servidor MCP passaram pela mascaragem BETA, que não foi totalmente testada (limites em `docs/ambiente-argumentos-beta.md`).',
+  '# Valores de env e de cabeçalho nunca entram (só os nomes); sem caminho de máquina. Confira o diff antes do commit. Não edite à mão sem conferir `docs/ambiente.md`.',
+  '# Tarefas agendadas: o id, a descrição e, se a pessoa declarou, o horário em formato cron do app, sem o fuso (nunca o texto da tarefa). Conectores, plugins da conta e grupos: listas que a pessoa declarou.',
+  '',
+].join('\n');
 
-export function textoDoAmbiente(ambiente) {
-  return `${CABECALHO}${emitirYaml(ambiente).join('\n')}\n`;
+export function textoDoAmbiente(ambiente, { beta = false } = {}) {
+  return `${beta ? CABECALHO_BETA : CABECALHO}${emitirYaml(ambiente).join('\n')}\n`;
 }
+
+// O aviso do BETA, dito à pessoa ANTES do "sim" (e em toda saída do `registrar --argumentos-beta`).
+export const AVISO_BETA = 'BETA, não foi totalmente testada: com --argumentos-beta os argumentos dos servidores MCP vão para o mapa (que mora no Git) depois de uma mascaragem que esconde o que parece segredo por estrutura, sem garantia. '
+  + 'Limites conhecidos, que saem copiados: palavra solta sem opção na frente (`servidor admin senha123`), `user:pass`, opção sensível seguida de outra opção (`--api-key --token-ABC123`: o nome da segunda sai), '
+  + '`pacote@versão` com um segredo em minúsculas no lugar do nome, e trecho curto de caminho de URL dentro de um argumento. A varredura do registrar (padrões de chave e, se existir, o gitleaks) continua como rede, mas é heurística. '
+  + 'Sem a opção, nenhum argumento entra no mapa. Detalhes em docs/ambiente-argumentos-beta.md.';
 
 // Compara dois ambientes e devolve frases curtas (nomes e versões; nada que a varredura não tenha liberado).
 export function diferencasEntre(antes, depois) {
   const frases = [];
   const porChave = (lst, chave) => new Map(lista(lst).map((x) => [x?.[chave], x]));
-  for (const [secao, chave, rotulo] of [['catalogos', 'nome', 'catálogo'], ['plugins', 'id', 'plugin'], ['servidores_mcp', 'nome', 'servidor MCP'], ['hooks', 'nome', 'hooks'], ['ferramentas', 'nome', 'ferramenta']]) {
+  for (const [secao, chave, rotulo] of [['catalogos', 'nome', 'catálogo'], ['plugins', 'id', 'plugin'], ['servidores_mcp', 'nome', 'servidor MCP'], ['hooks', 'nome', 'hooks'], ['ferramentas', 'nome', 'ferramenta'], ['tarefas_agendadas', 'id', 'tarefa agendada']]) {
     const a = porChave(antes?.[secao], chave);
     const b = porChave(depois?.[secao], chave);
+    const mostra = secao === 'tarefas_agendadas' ? idDeTarefaVisivel : (k) => visivel(k, 60); // o id de tarefa pela mesma regra da varredura
+    const semHorario = (x) => { if (secao !== 'tarefas_agendadas' || !ehObjeto(x)) return x; const { horario, ...resto } = x; return resto; }; // o horário tem frase própria (abaixo)
     for (const [k, v] of b) {
-      if (!a.has(k)) frases.push(`novo ${rotulo}: ${visivel(k, 60)}`);
-      else if (JSON.stringify(a.get(k)) !== JSON.stringify(v)) frases.push(`${rotulo} mudou: ${visivel(k, 60)}${secao === 'plugins' && a.get(k).versao !== v.versao ? ` (${versaoVisivel(a.get(k).versao)} → ${versaoVisivel(v.versao)})` : ''}`);
+      if (!a.has(k)) frases.push(`${['tarefas_agendadas', 'ferramentas'].includes(secao) ? 'nova' : 'novo'} ${rotulo}: ${mostra(k)}`);
+      else if (JSON.stringify(semHorario(a.get(k))) !== JSON.stringify(semHorario(v))) frases.push(`${rotulo} mudou: ${mostra(k)}${secao === 'plugins' && a.get(k).versao !== v.versao ? ` (${versaoVisivel(a.get(k).versao)} → ${versaoVisivel(v.versao)})` : ''}`);
     }
-    for (const k of a.keys()) if (!b.has(k)) frases.push(`${rotulo} saiu: ${visivel(k, 60)}`);
+    for (const k of a.keys()) if (!b.has(k)) frases.push(`${rotulo} saiu: ${mostra(k)}`);
+    if (secao === 'tarefas_agendadas') { // o horário: entrou, mudou ou saiu (só a forma que passa no padrão é repetida; do mapa anterior adulterado, nunca o texto)
+      const cron = (x) => (cronValido(x) ? x : '(horário fora do padrão)');
+      for (const [k, v] of b) {
+        const ha = a.get(k)?.horario;
+        const hb = v?.horario;
+        if (JSON.stringify(ha) === JSON.stringify(hb)) continue;
+        if (ha === undefined) frases.push(`horário da tarefa agendada ${mostra(k)}: entrou (${cron(hb)})`);
+        else if (hb === undefined) frases.push(`horário da tarefa agendada ${mostra(k)}: saiu`);
+        else frases.push(`horário da tarefa agendada ${mostra(k)}: mudou (${cron(ha)} → ${cron(hb)})`);
+      }
+    }
+  }
+  // Listas de nomes: entrou, saiu e, nos grupos, a ordem. O item que não passa na lista de permissão (de um mapa anterior adulterado) nunca é repetido.
+  const nomeDoItem = (def, k) => (def.item(k) === null && !textoComSegredo(k) ? k : '(item fora do padrão)');
+  for (const def of LISTAS_DECLARADAS) {
+    const a = lista(antes?.[def.secao]).filter((x) => typeof x === 'string');
+    const b = lista(depois?.[def.secao]).filter((x) => typeof x === 'string');
+    for (const k of b) if (!a.includes(k)) frases.push(`novo ${def.rotulo}: ${nomeDoItem(def, k)}`);
+    for (const k of a) if (!b.includes(k)) frases.push(`${def.rotulo} saiu: ${nomeDoItem(def, k)}`);
+    if (a.length === b.length && a.every((k) => b.includes(k)) && JSON.stringify(a) !== JSON.stringify(b)) frases.push(`a ordem da lista ${def.secao} mudou`);
   }
   if (JSON.stringify(antes?.permissoes) !== JSON.stringify(depois?.permissoes)) frases.push('permissões mudaram (modo ou contagem)');
   if (JSON.stringify(antes?.passos_da_pessoa) !== JSON.stringify(depois?.passos_da_pessoa)) frases.push('lista de passos da pessoa atualizada');
@@ -1024,32 +1096,51 @@ function lerAmbienteGravado(arquivo) {
 }
 
 function registrar(entrada, d) {
-  const { ambiente, sede, avisosDeLeitura, contagens } = montarAmbiente(entrada, d);
+  const beta = entrada.argumentos_beta === true;
+  if (beta && typeof d.argumentosBeta !== 'function') throw new Recusa('beta-nao-carregado', 'a opção --argumentos-beta pede o módulo da mascaragem BETA, que não foi carregado: rode pela linha de comando (node ambiente.mjs registrar --argumentos-beta). Nada foi lido nem gravado');
+  const declaradas = listasDaEntrada(entrada); // antes de ler qualquer coisa: lista com item inválido recusa a linha inteira
+  const horariosEmItens = horariosDaEntrada(entrada); // o mesmo para a linha de horários (só a forma; que a tarefa existe, só depois de ler a máquina)
+  const montado = montarAmbiente(entrada, d);
+  const horarios = horariosEmItens === undefined ? null : horariosDeclarados(horariosEmItens, montado.ambiente.tarefas_agendadas);
+  const { sede, avisosDeLeitura, contagens } = montado;
   const bruto = entrada.saida !== undefined ? entrada.saida : (sede ? join(sede, ARQUIVO_NA_SEDE) : null);
   const destino = bruto === null ? null : caminhoPermitido(bruto, sede); // o destino de sempre passa pelo mesmo portão: links e nome
   if (!destino) throw new Recusa('sem-sede', 'não achei a sede: o ambiente.yaml mora em <sede>/diretoria. Rode /intoca:comecar para criar ou registrar a sede (ou entre na pasta dela) e tente de novo');
-  const texto = textoDoAmbiente(ambiente);
+  const anterior = lerAmbienteGravado(destino)?.ambiente ?? null;
+  const avisosDasListas = [];
+  const ambiente = comHorarios(comListasDeclaradas(montado.ambiente, declaradas, anterior, avisosDasListas), horarios, anterior, avisosDasListas);
+  for (const def of LISTAS_DECLARADAS) if (Array.isArray(ambiente[def.secao])) contagens[def.secao] = ambiente[def.secao].length;
+  const comHorario = ambiente.tarefas_agendadas.filter((t) => t.horario !== undefined).length;
+  if (comHorario > 0) contagens.horarios = comHorario;
+  const texto = textoDoAmbiente(ambiente, { beta });
   const achados = varrer(ambiente);
   if (achados.length > 0) {
-    throw new Recusa('segredo-na-varredura', `a varredura achou algo com cara de segredo em ${achados.length} campo(s); nada foi gravado. Os campos: ${achados.join(', ')}. O valor não é mostrado: tire-o da fonte (use uma variável de ambiente) e registre de novo`, { campos: achados });
+    // O id de uma tarefa agendada é o NOME DA PASTA dela: a saída certa é renomear a pasta, não "usar uma variável de ambiente" (e o nome nunca é repetido).
+    const daTarefa = achados.filter((c) => CAMINHO_DO_ID_DE_TAREFA.test(c));
+    const dosOutros = achados.filter((c) => !CAMINHO_DO_ID_DE_TAREFA.test(c));
+    const conselhos = [];
+    if (dosOutros.length > 0) conselhos.push('O valor não é mostrado: tire-o da fonte (use uma variável de ambiente) e registre de novo.');
+    if (daTarefa.length > 0) conselhos.push(`${dosOutros.length > 0 ? 'Quanto aos campos tarefas_agendadas[N].id: ' : ''}o NOME DA PASTA de uma tarefa agendada parece uma ficha (um nome que só começa como uma ficha, o de uma biblioteca por exemplo, é um falso positivo possível): renomeie a pasta dessa tarefa, ou deixe a tarefa de fora do mapa, e registre de novo; o nome não é mostrado.`);
+    throw new Recusa('segredo-na-varredura', `a varredura achou algo com cara de segredo em ${achados.length} campo(s); nada foi gravado. Os campos: ${achados.join(', ')}. ${conselhos.join(' ')}`, { campos: achados });
   }
   const caminhos = varrerCaminhos(ambiente);
   if (caminhos.length > 0) throw new Recusa('caminho-de-maquina', `sobrou caminho de máquina em ${caminhos.length} campo(s); nada foi gravado. Os campos: ${caminhos.join(', ')}`, { campos: caminhos });
   const leaks = conferirNoGitleaks(texto, d);
   if (leaks.achou) throw new Recusa('segredo-no-gitleaks', 'o gitleaks achou algo com cara de segredo no que seria gravado; nada foi gravado. O valor não é mostrado');
-  const anterior = lerAmbienteGravado(destino)?.ambiente ?? null;
   const mudancas = anterior ? diferencasEntre(anterior, ambiente) : ['primeiro registro: o arquivo ainda não existia'];
-  const base = { ok: true, acao: 'registrar', criados: [], jaExistiam: [], erros: [], arquivo: destino, contagens, gitleaks: leaks.rodou ? 'limpo' : (leaks.falhou ? 'falhou' : 'ausente'), ...(leaks.falhou ? { avisos: ['o gitleaks existe mas falhou ao rodar: a varredura do próprio script passou, mas a conferência do gitleaks não aconteceu. Diga isso à pessoa.'] } : {}), sedeAchada: Boolean(sede), mudancas };
-  const avisosTotais = [...(base.avisos ?? []), ...avisosDeLeitura];
+  const base = { ok: true, acao: 'registrar', criados: [], jaExistiam: [], erros: [], arquivo: destino, contagens, gitleaks: leaks.rodou ? 'limpo' : (leaks.falhou ? 'falhou' : 'ausente'), ...(leaks.falhou ? { avisos: ['o gitleaks existe mas falhou ao rodar: a varredura do próprio script passou, mas a conferência do gitleaks não aconteceu. Diga isso à pessoa.'] } : {}), sedeAchada: Boolean(sede), mudancas, ...(beta ? { argumentos_beta: true, aviso_beta: AVISO_BETA } : {}) };
+  const avisosTotais = [...(base.avisos ?? []), ...avisosDeLeitura, ...avisosDasListas];
   if (avisosTotais.length > 0) base.avisos = avisosTotais;
   if (anterior && mudancas.length === 0) return { ...base, estado: 'sem-mudancas', aviso: 'O ambiente.yaml já está igual ao da máquina. Nada foi gravado.' };
-  if (entrada.confirmado !== true) return { ...base, estado: 'aguardando-confirmacao', texto_a_gravar: texto, aviso: 'Nada foi gravado. Mostre à pessoa o `texto_a_gravar` (o que vai para o arquivo, palavra por palavra; no mínimo as seções servidores_mcp e plugins) e as mudanças e, só com o "sim" dela, rode de novo com --confirmado.' };
+  if (entrada.confirmado !== true) return { ...base, estado: 'aguardando-confirmacao', texto_a_gravar: texto, aviso: beta ? 'Nada foi gravado. ANTES do "sim", diga à pessoa o `aviso_beta` (é BETA, não foi totalmente testada, e os limites conhecidos); depois mostre o `texto_a_gravar` (palavra por palavra; no mínimo as seções servidores_mcp e plugins) e as mudanças e, só com o "sim" dela, rode de novo com --confirmado --argumentos-beta.' : 'Nada foi gravado. Mostre à pessoa o `texto_a_gravar` (o que vai para o arquivo, palavra por palavra; no mínimo as seções servidores_mcp e plugins) e as mudanças e, só com o "sim" dela, rode de novo com --confirmado.' };
   mkdirSync(dirname(destino), { recursive: true });
   const provisorio = `${destino}.intoca-novo`;
   rmSync(provisorio, { force: true }); // um link deixado com este nome seria seguido pela escrita: sai o link (nunca o alvo) e o arquivo novo só é criado se o nome estiver livre
   writeFileSync(provisorio, texto, { flag: 'wx' });
   renameSync(provisorio, destino);
-  return { ...base, estado: 'gravado', criados: anterior ? [] : [destino], jaExistiam: anterior ? [destino] : [], proximo: 'Confira o diff e faça o commit na sede, como de costume. O arquivo guarda só nomes de variáveis e de cabeçalhos, mas um valor num argumento comum de servidor MCP seria copiado: leia o diff antes de commitar.' };
+  return { ...base, estado: 'gravado', criados: anterior ? [] : [destino], jaExistiam: anterior ? [destino] : [], proximo: beta
+    ? 'Confira o diff e faça o commit na sede, como de costume. Os argumentos dos servidores MCP entraram pela mascaragem BETA, que não foi totalmente testada: uma palavra solta, `user:pass` ou outra forma dos limites conhecidos sai copiada; leia o diff linha por linha antes de commitar. O próximo registrar sem a opção tira os argumentos de novo.'
+    : 'Confira o diff e faça o commit na sede, como de costume. O arquivo guarda só nomes de variáveis e de cabeçalhos e nenhum argumento de servidor MCP (só o número deles); ainda assim, leia o diff antes de commitar.' };
 }
 
 // ------------------------------------------------------------ restaurar: o que vem do arquivo é hostil até a validação
@@ -1073,7 +1164,7 @@ const parteDeIdComCaraDeChave = (p) => {
 const SEPARADOR_DE_ID = /[@＠]/; // o `@` e o parecido de largura total: a varredura de chave olha cada parte, nunca o id inteiro
 const GITHUB_RE = /^[A-Za-z0-9_][\w.-]{0,99}\/[A-Za-z0-9_][\w.-]{0,99}$/;
 const GIT_SSH_RE = /^git@[A-Za-z0-9][A-Za-z0-9.-]{0,99}:[A-Za-z0-9_~][\w.~/-]{0,199}$/; // host e caminho não começam por "-" nem "."; sem ".." no caminho (ver `gitSshOk`)
-const gitSshOk = (v) => typeof v === 'string' && GIT_SSH_RE.test(v) && !v.split(':')[1].split('/').includes('..');
+export const gitSshOk = (v) => typeof v === 'string' && GIT_SSH_RE.test(v) && !v.split(':')[1].split('/').includes('..');
 const VARIAVEL_RE = /^[A-Za-z_][\w-]{0,99}$/;
 const VERSAO_MINIMA_RE = /^\d+(?:\.\d+){0,2}$/;
 const TIPOS_DE_CATALOGO = new Set(['github', 'git', 'pasta_da_sede', 'arquivo_da_sede', 'pasta_da_maquina', 'arquivo_da_maquina']);
@@ -1129,7 +1220,9 @@ function estadoDaMaquina(c, bruto, d, claude) {
   const hooks = new Set(hooksDoSettings(bruto.settings).map((h) => h.nome));
   const ferramentas = new Map();
   for (const f of FERRAMENTAS) ferramentas.set(f.nome, lerFerramenta(d, f));
-  return { catalogosPresentes, plugins, servidores, hooks, ferramentas, claude };
+  // As opcionais só são sondadas se o arquivo as cita (no passo 6 do plano): um mapa sem elas não faz rodar `ffmpeg` nem `python`.
+  const tarefas = new Set(pastasDeTarefas(c.pastaClaude).map((t) => t.id));
+  return { catalogosPresentes, plugins, servidores, hooks, ferramentas, tarefas, claude };
 }
 
 function comandoDaTabela(gerenciador, nome) {
@@ -1163,10 +1256,13 @@ function montarPlano(ambiente, maquina, c, sede, d) {
     return { passos, diferencas };
   }
 
-  // 1. Ferramentas que faltam: só os comandos da tabela fixa deste script, por nome conhecido e gerenciador detectado.
+  // 1. Ferramentas que faltam: só os comandos da tabela fixa deste script, por nome conhecido e gerenciador detectado. As opcionais ficam para o fim (passo 6).
+  const opcionaisDoArquivo = [];
   for (const [i, f] of itens('ferramentas', 'ferramenta').entries()) {
     if (!ehObjeto(f) || typeof f.nome !== 'string' || !NOME_RE.test(f.nome)) { recusa('ferramenta', i, 'entrada de ferramenta inválida (o nome não segue o padrão)'); continue; }
     if (pareceChave(f.nome)) { recusa('ferramenta', i, RECUSA_DE_CHAVE); continue; }
+    const opcional = FERRAMENTAS_OPCIONAIS.find((x) => x.nome === f.nome);
+    if (opcional) { opcionaisDoArquivo.push(opcional); continue; }
     if (!FERRAMENTAS.some((x) => x.nome === f.nome)) {
       novo({ tipo: 'ferramenta', alvo: f.nome, pessoa: true, comando: null, motivo: `${f.nome} não está entre as ferramentas que o plugin sabe conferir e instalar: instale à mão (o que o arquivo sugere para ela nunca é executado nem repetido aqui)` });
       continue;
@@ -1201,7 +1297,7 @@ function montarPlano(ambiente, maquina, c, sede, d) {
       origem = origemGitSegura(k.origem);
       if (!origem) invalida = 'origem git fora do padrão (só https:// ou git@, sem usuário, senha, parâmetros nem caracteres estranhos)';
     } else if (k.tipo.endsWith('_da_sede')) {
-      if (!sede) pessoa = 'este catálogo é uma pasta da sede e a sede não foi achada nesta máquina: clone a sede (ou rode /intoca:sincronizar) e tente de novo';
+      if (!sede) pessoa = 'este catálogo é uma pasta da sede e a sede não foi achada nesta máquina: clone a sede à mão (não há sincronização automática) e tente de novo';
       else { origem = origemDentroDaSede(k.origem, sede); if (!origem) invalida = 'origem de pasta da sede que sai da sede, é absoluta ou começa com "-"'; }
     } else {
       pessoa = 'este catálogo é uma pasta que só existia na máquina antiga: diga onde ele está agora e adicione com `claude plugin marketplace add <pasta>` (o plugin nunca executa um caminho vindo do arquivo)';
@@ -1267,13 +1363,13 @@ function montarPlano(ambiente, maquina, c, sede, d) {
     if (cabecalhos.length > 0) precisa.push(`os cabeçalhos ${cabecalhos.join(', ')}`);
     if (s.precisa_ajuste === true && precisa.length === 0) precisa.push('um valor ou caminho que era só desta máquina');
     if (tipo === 'stdio') {
-      novo({ tipo: 'mcp', alvo: s.nome, pessoa: true, comando: null, motivo: `falta o servidor MCP ${s.nome}: ele roda um programa local e o plugin nunca executa comando vindo do arquivo. Se você o reconhece, leia os campos comando e argumentos dele no ambiente.yaml e adicione à mão com \`claude mcp add\`${precisa.length ? `; faltam ainda ${precisa.join(' e ')} (os valores nunca ficam no arquivo)` : ''}` });
+      novo({ tipo: 'mcp', alvo: s.nome, pessoa: true, comando: null, motivo: `falta o servidor MCP ${s.nome}: ele roda um programa local e o plugin nunca executa comando vindo do arquivo. Se você o reconhece, leia o campo comando dele no ambiente.yaml e adicione à mão com \`claude mcp add\` (se o campo comando estiver <omitido>, o comando não ficou no mapa: tire-o da documentação do servidor); os argumentos não ficam no mapa (o arquivo diz só quantos eram, em argumentos_omitidos): acrescente-os pela documentação do servidor, ou leia o campo argumentos se o mapa tem esse campo (os mapas da 1.3.1 e os gerados com a opção BETA --argumentos-beta)${precisa.length ? `; faltam ainda ${precisa.join(' e ')} (os valores nunca ficam no arquivo)` : ''}` });
       continue;
     }
     if (tipo !== 'http' && tipo !== 'sse') { recusa('mcp', i, 'tipo de servidor MCP desconhecido'); continue; }
     const u = urlSegura(s.url);
     if (!u || u.ajuste || !u.url.startsWith('https://') || u.url !== s.url || !/^https:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:\/[\w.~/-]*)?$/.test(u.url)) {
-      novo({ tipo: 'mcp', alvo: s.nome, pessoa: true, comando: null, motivo: `falta o servidor MCP ${s.nome}: o endereço não ficou registrado de forma segura (ou precisa de parâmetro); informe-o à mão` });
+      novo({ tipo: 'mcp', alvo: s.nome, pessoa: true, comando: null, motivo: `falta o servidor MCP ${s.nome}: o endereço não ficou registrado inteiro de forma segura (um trecho do caminho fora da lista de permissão foi omitido, ou ele precisa de parâmetro); informe-o à mão` });
       continue;
     }
     if (pareceChave(u.url)) { recusa('mcp', i, RECUSA_DE_CHAVE); continue; }
@@ -1284,7 +1380,41 @@ function montarPlano(ambiente, maquina, c, sede, d) {
     const exec = ['claude', 'mcp', 'add', '-s', 'user', '--transport', tipo, '--', s.nome, u.url];
     novo({ tipo: 'mcp', alvo: s.nome, pessoa: false, comando: textoDoComando(exec[0], exec.slice(1)), exec, origem: u.url, origem_nova: true, motivo: `falta o servidor MCP remoto ${s.nome}: confira que o endereço é o que você reconhece` });
   }
-  return { passos, diferencas };
+
+  // 6. Ferramentas opcionais que faltam: sempre passo da pessoa, com o `instalar` da tabela fixa deste script (o do arquivo nunca é usado nem repetido).
+  for (const f of new Set(opcionaisDoArquivo)) {
+    if (detectarOpcional(d, f)) continue; // a sonda é da tabela fixa (o nome do arquivo só escolhe a linha dela)
+    const como = instalarOpcional(f, gerenciador);
+    novo({ tipo: 'ferramenta', alvo: f.nome, pessoa: true, comando: null, motivo: `falta ${f.nome} (opcional; mínimo ${f.versao_minima}): o plugin nunca a instala. ${como ? `Instale à mão: ${como}` : 'Instale à mão pelo instalador oficial dela'}${f.nota ? `. Atenção: ${f.nota}` : ''}` });
+  }
+
+  // 7. Tarefas agendadas que faltam: sempre passo da pessoa (o plugin nunca cria tarefa). A descrição não é repetida aqui: só o id validado.
+  for (const [i, t] of itens('tarefas_agendadas', 'tarefa').entries()) {
+    if (!ehObjeto(t) || typeof t.id !== 'string' || !ID_DE_TAREFA.test(t.id)) { recusa('tarefa', i, 'entrada de tarefa agendada inválida (o id não segue o padrão)'); continue; }
+    if (maquina.tarefas.has(t.id)) continue;
+    if (!idDeTarefaValido(t.id)) { recusa('tarefa', i, RECUSA_DE_CHAVE); continue; } // a mesma regra do `registrar`: o id longo passa; o com prefixo de ficha, não
+    // O horário do arquivo é dado, não ordem: só entra na frase se passa no mesmo padrão de 5 campos do `registrar`; senão a frase diz que foi recusado, sem repeti-lo.
+    const horario = t.horario === undefined ? 'o mapa não tem o horário desta tarefa (ele só entra se foi declarado no registrar): veja-o no app, na tarefa original, ou escolha um novo'
+      : cronValido(t.horario) ? `recrie-a com o horário \`${t.horario}\` (formato cron do app, em 5 campos; o fuso não é gravado, e o plugin não confere que este horário é o da tarefa: confira-o)`
+        : 'o horário que o arquivo traz foi recusado (não segue o padrão de 5 campos): escolha um novo';
+    novo({ tipo: 'tarefa', alvo: t.id, pessoa: true, comando: null, motivo: `falta a tarefa agendada ${t.id}: recrie-a você (o plugin nunca cria tarefa). O mapa guarda o id e a descrição (leia o campo descricao no ambiente.yaml; se estiver <omitido>, ela não ficou no mapa); ${horario}. O texto da tarefa não fica no mapa: ele vem do projeto que a tarefa cita ou da sua memória` });
+  }
+
+  // 8. Listas declaradas pela pessoa: nunca viram passo executável. As válidas vão para `passos_da_pessoa` (só nomes validados); a inválida é recusada inteira.
+  const listas = [];
+  const FRASES_DAS_LISTAS = {
+    conectores: (l) => `Reconectar estes conectores do claude.ai (lista declarada; o plugin nunca conecta): ${l.join(', ')}.`,
+    plugins_da_conta: (l) => `Instalar pelo /plugin estes plugins da conta (lista declarada; o plugin nunca os instala): ${l.join(', ')}.`,
+    grupos_da_barra_lateral: (l) => `Recriar estes grupos da barra lateral do app (lista declarada; o plugin nunca os cria): ${l.join(', ')}.`,
+  };
+  for (const def of LISTAS_DECLARADAS) {
+    const v = ambiente[def.secao];
+    if (v === undefined || v === null) continue;
+    const r = validarLista(def, v);
+    if (r.motivo) { recusa(def.secao, -1, `a lista ${def.secao} do arquivo foi recusada inteira (${r.motivo}): nada dela foi usado`); continue; }
+    if (r.lista.length > 0) listas.push(FRASES_DAS_LISTAS[def.secao](r.lista));
+  }
+  return { passos, diferencas, listas };
 }
 
 const limpar = (t) => { const l = primeiraLinha(t); return pareceSegredo(l) ? '[saída omitida: parecia conter um segredo]' : l.slice(0, 300); };
@@ -1364,7 +1494,7 @@ function restaurar(entrada, d) {
   const publico = (p) => { const { exec, exec_depois, interno, versao, ...resto } = p; return versao === undefined ? resto : { ...resto, versao_registrada: versaoVisivel(versao) }; }; // `exec`, `exec_depois` e `interno` são do script, não do relatório (o que eles executam já está no `comando`)
   const campo = (v, re) => (typeof v === 'string' && re.test(v) ? v : '(inválido)');
   const registrado = ehObjeto(ambiente.registrado_em) ? { maquina: campo(ambiente.registrado_em.maquina, NOME_RE), data: campo(ambiente.registrado_em.data, /^\d{4}-\d{2}-\d{2}$/), claude_code: campo(ambiente.registrado_em.claude_code, VERSAO_RE) } : null;
-  const base = { ok: true, acao: 'restaurar', criados: [], jaExistiam: [], erros: [], arquivo, ...(lido.avisos.length ? { avisos_de_leitura: lido.avisos } : {}), registrado_em: registrado, diferencas: plano.diferencas, resumo, passos_da_pessoa: PASSOS_DA_PESSOA }; // a lista do arquivo é informativa: a que o script mostra é a dele
+  const base = { ok: true, acao: 'restaurar', criados: [], jaExistiam: [], erros: [], arquivo, ...(lido.avisos.length ? { avisos_de_leitura: lido.avisos } : {}), registrado_em: registrado, diferencas: plano.diferencas, resumo, passos_da_pessoa: [...PASSOS_DA_PESSOA, ...(plano.listas ?? [])] }; // a lista do arquivo é informativa: a que o script mostra é a dele, mais as listas declaradas validadas
   if (plano.passos.length === 0) return { ...base, estado: 'nada-a-fazer', passos: [], aviso: 'A máquina já tem tudo o que o ambiente.yaml registra. Nada a fazer.' };
   const planoHash = hashDoPlano(hash, plano.passos);
   if (entrada.so_plano === true) return { ...base, estado: 'plano', plano_hash: planoHash, passos: plano.passos.map(publico), aviso: 'Só o plano: nada foi executado. Para executar, mostre-o à pessoa e rode de novo com --confirmado --plano=<plano_hash>.' };
@@ -1388,10 +1518,19 @@ const comoErro = (e) => {
   return { ok: false, criados: [], jaExistiam: [], erros: [{ codigo: r.codigo, mensagem: r.message, ...r.extra }] };
 };
 
+// O módulo da mascaragem BETA, carregado SÓ quando a pessoa pede `--argumentos-beta` (a linha de comando o carrega antes de chamar `executar`, que é síncrono).
+export async function carregarArgumentosBeta() {
+  return (await import(MODULO_BETA)).argumentosDoMcp;
+}
+
 export function executar(entrada, deps = {}) {
   try {
     const d = { ...DEPS_PADRAO, ...deps };
     if (entrada.acao === 'registrar') return registrar(entrada, d);
+    if (entrada.argumentos_beta === true) throw new Recusa('argumento-desconhecido', 'a opção --argumentos-beta só vale para o registrar');
+    const lista = LISTAS_DECLARADAS.find((def) => entrada[def.entrada] !== undefined);
+    if (lista) throw new Recusa('argumento-desconhecido', `a opção --${lista.opcao} só vale para o registrar`);
+    if (entrada.horarios !== undefined) throw new Recusa('argumento-desconhecido', 'a opção --horarios só vale para o registrar');
     if (entrada.acao === 'restaurar') return restaurar(entrada, d);
     throw new Recusa('acao-inexistente', 'a ação não existe; use registrar ou restaurar');
   } catch (e) {
@@ -1410,14 +1549,26 @@ function lerArgumentos(argv) {
     else if (a.startsWith('--arquivo=')) entrada.arquivo = a.slice(10);
     else if (a.startsWith('--plano=')) entrada.plano = a.slice(8);
     else if (a.startsWith('--maquina=')) entrada.maquina = a.slice(10);
-    else throw new Recusa('argumento-desconhecido', 'argumento desconhecido (use --confirmado, --so-plano, --plano=, --sede=, --saida= ou --arquivo=)');
+    else if (a === '--argumentos-beta') entrada.argumentos_beta = true;
+    else if (a.startsWith('--horarios=')) {
+      if (entrada.horarios !== undefined) throw new Recusa('argumento-desconhecido', 'a opção --horarios veio mais de uma vez: mande uma linha só');
+      entrada.horarios = a.slice('--horarios='.length);
+    } else if (LISTAS_DECLARADAS.some((def) => a.startsWith(`--${def.opcao}=`))) {
+      const def = LISTAS_DECLARADAS.find((x) => a.startsWith(`--${x.opcao}=`));
+      if (entrada[def.entrada] !== undefined) throw new Recusa('argumento-desconhecido', `a opção --${def.opcao} veio mais de uma vez: mande uma linha só`);
+      entrada[def.entrada] = a.slice(def.opcao.length + 3);
+    } else throw new Recusa('argumento-desconhecido', 'argumento desconhecido (use --confirmado, --so-plano, --plano=, --sede=, --saida=, --arquivo=, --maquina= ou, no registrar, --argumentos-beta, --conectores=, --plugins-da-conta=, --grupos= e --horarios=)');
   }
   return entrada;
 }
 
-function principal() {
+async function principal() {
   let saida;
-  try { saida = executar(lerArgumentos(process.argv.slice(2))); } catch (e) { saida = comoErro(e); }
+  try {
+    const entrada = lerArgumentos(process.argv.slice(2));
+    const deps = entrada.argumentos_beta === true && entrada.acao === 'registrar' ? { argumentosBeta: await carregarArgumentosBeta() } : {}; // sem a opção, o módulo BETA não é importado
+    saida = executar(entrada, deps);
+  } catch (e) { saida = comoErro(e); }
   process.exitCode = saida.ok ? 0 : 1;
   process.stdout.write(`${JSON.stringify(saida, null, 2)}\n`);
 }

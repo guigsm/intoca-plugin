@@ -1,7 +1,8 @@
 # <projeto> · carta do projeto (site)
 
 Leia antes: `<sede>/AGENTS.md` (regimento) e `<sede>/WORKSPACE.md` (mapa). Esta carta só
-especializa o regimento para este projeto; onde divergir, vale o regimento.
+especializa o regimento para este projeto: pode ser mais estrita que ele, nunca mais solta; onde for mais
+estrita, vale a carta; em qualquer outra divergência, o regimento.
 
 ## O que é
 
@@ -17,6 +18,11 @@ preview, produção e a conta do serviço de hospedagem. Um editor por recurso; 
 
 - **Preview antes de produção.** Toda mudança que vai ao ar passa por preview conferido; o
   executor registra a URL ou o resultado do preview no relatório.
+- **Publicação programada.** Post agendado de blog ou de rede social vai como lote revisado (peças e calendário) com um
+  "pode" único, dado depois de o proprietário ver as peças prontas, com autorização própria em arquivo, nunca dentro do
+  "vai" ou da aprovação do plano. A autorização cita canal e conta, cada peça (caminho e commit, com legenda e mídia
+  dentro) e cada data. Quem executa lê daquele commit, confere antes, não publica atrasado e não repete na dúvida; o
+  proprietário pode cancelar. Peça alterada, não vista ou sem commit não está coberta.
 - **Núcleo copiado, não importado.** Código e marca vindos de uma fábrica ou de outro projeto
   entram por cópia com origem anotada, nunca por caminho de pasta ou submódulo.
 - **Build e deploy são deste projeto.** Nada de deploy a partir de pasta que não seja o
@@ -32,6 +38,8 @@ preview, produção e a conta do serviço de hospedagem. Um editor por recurso; 
   citado na OS.
 - **Executor · <PREFIXO>-NN tema:** uma OS, um recurso; entrega, relatório e arquivamento.
 - **Assistentes** (revisor, auditor, pesquisador): só leitura, chamados por um chat.
+  Única exceção: dentro de uma empreitada aprovada, o assistente de uma OS escreve e faz commit, só na worktree
+  que a ordem indicar.
 
 ## Níveis e modelos
 

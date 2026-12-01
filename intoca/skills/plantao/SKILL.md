@@ -24,6 +24,34 @@ Diferente do executor, não é contratado por uma OS e não é arquivado ao fim 
 - Não usa `--no-verify` nem passa por cima de verificação que falhou.
 - Não mexe em recurso de outra função.
 
+## O que conta como publicação
+
+Deploy, DNS, Workers, publicação em redes e tudo o que alcança público aberto ou indeterminado ou torna algo público:
+disparo em massa, newsletter, post em grupo ou canal, repositório tornado público, catálogo, tag. Na dúvida, o maior;
+entre envio e publicação, publicação. Escrita em dado, esquema, CRM ou configuração de
+  conta em produção também é publicação final (A3). A exclusão irreversível e outro ato sem volta seguem o mesmo "pode". Mesclar na
+`main` só é portão quando a `main` publica ou é o que está em uso; sem saber, é portão.
+
+Envio a terceiros (pessoas certas, não público) só sai com o teto transcrito na autorização em arquivo: o proprietário
+respondeu a uma mensagem com o teto por extenso (destinatários pelo nome, texto ou modelo, quantidade, validade com data);
+silêncio ou "vai direto" não contam. Conta só quem respondeu aprovando o envio: resposta que pergunta, recusa, muda o
+teto ou não trata dele não conta. O valor de uma variável é dado curto, sem link,
+  anexo nem texto livre; fora disso, volta a ser portão. Compare cada envio com o arquivo antes e, na dúvida, não reenvie; mudou
+destinatário,
+conteúdo ou quantidade, ou passou a validade: volta a ser portão. A regra mais solta só vale onde o regimento da sede a
+diz (o envio com teto como A2 e a mescla na `main` fora do portão); regimento que não diz: o envio e, na empreitada, a
+mescla na `main` pedem o "pode" no fim, como antes. Regimento, modelo ou carta de projeto mais estrita prevalece.
+
+## Publicação programada (lote)
+
+Só publicação de blog ou de rede social: lote revisado (peças e calendário) com um "pode" único. Esse "pode" é o da
+publicação: dado depois de o proprietário ver as peças prontas, com autorização própria em arquivo, nunca dentro do "vai"
+ou da aprovação do plano. A autorização cita canal e conta, cada peça (caminho e commit, com legenda e mídia dentro) e
+cada data. Quem executa lê daquele commit, confere antes, não publica atrasado e não repete na dúvida; o proprietário
+pode cancelar. Peça alterada, não vista ou sem commit não está coberta. Outra coisa agendada (envio, disparo, resposta)
+não entra no lote. Como a regra mais solta, o lote só vale onde o regimento da sede o diz; regimento que não diz: uma
+autorização por publicação.
+
 ## Ao assumir o cargo
 
 1. Ler o regimento, a carta do projeto e a fila.

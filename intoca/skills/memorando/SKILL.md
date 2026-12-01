@@ -1,7 +1,7 @@
 ---
 name: memorando
 description: 'Acione quando a pessoa pedir o Memorando de Integração ("/intoca:memorando", "quero ler o memorando", "me explica como a sede funciona do zero"): a leitura de chegada, inteira ou só uma seção ou um termo.'
-argument-hint: "[termos | cargos | documentos | regras | niveis | fluxo | modos | perguntas | um termo]"
+argument-hint: "[termos | cargos | documentos | regras | niveis | fluxo | modos | empreitada | perguntas | um termo]"
 ---
 
 # Memorando de Integração
@@ -29,6 +29,7 @@ frases) e ofereça as seções:
 | `regras` | Regras de ouro |
 | `niveis` | Cerimônia proporcional |
 | `fluxo` | Um pedido do começo ao fim |
+| `empreitada` | Empreitada: várias tarefas com uma aprovação |
 | `modos` | Onde as coisas moram (os dois modos de sede) |
 | `perguntas` | Perguntas frequentes |
 

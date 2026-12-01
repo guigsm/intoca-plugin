@@ -1,4 +1,4 @@
-# InToca Sede (plugin `intoca`, versão 1.3.0)
+# InToca Sede (plugin `intoca`, versão 1.12.0)
 
 O **InToca Sede** é a camada Claude da sede InToca, empacotada como plugin do Claude Code (identificador `intoca`, comandos `/intoca:...`). Licença MIT; as mudanças de cada versão estão em [`CHANGELOG.md`](CHANGELOG.md). Traz os cargos e as rotinas do
 regimento como skills, os assistentes de leitura como agentes e os hooks que dão contexto, bloqueiam
@@ -14,9 +14,9 @@ Existe um pacote-irmão **opcional**, a **InToca Sala** (`intoca-sala`): o quadr
 
 | Componente | Itens | Como aparece |
 | --- | --- | --- |
-| `skills/` | `diretoria`, `gerente`, `executor`, `plantao`, `secretaria`, `triagem`, `os-nova`, `relatorio`, `encerrar`, `memorando`, `comecar`, `rigor`, `consultor`, `ambiente`, `conferir` | Comandos `/intoca:<nome>`, por exemplo `/intoca:triagem`, `/intoca:memorando`, `/intoca:comecar`, `/intoca:rigor`, `/intoca:consultor`, `/intoca:ambiente` e `/intoca:conferir`. Claude também as aciona pela descrição. |
-| `scripts/` | `criar-sede.mjs`, `aplicar-rigor.mjs`, `instalar-sala.mjs`, `ambiente.mjs` | Os scripts que o `/intoca:comecar` chama para criar a sede (ver "Começar: `/intoca:comecar`"), para instalar a InToca Sala (ver "A InToca Sala no começo") e que o `/intoca:comecar` e o `/intoca:rigor` chamam para escrever o arquivo de permissões das pastas (ver "Rigor das permissões"). Não são carregados como componente. |
-| `docs/` | `boas-vindas.md`, `git-e-github.md`, `permissoes.md`, `projetos-existentes.md`, `windows-e-appdata.md`, `ambiente.md`, `politica-de-segredos.md`, `consultor-e-vigia.md`, `leitura-de-documentos.md`, `conferir.md` | Textos de apoio do `/intoca:comecar` e do `/intoca:rigor` (como tudo funciona; Git e GitHub; permissões e rigor, em linguagem de empresa; e a nota curta sobre o `AppData` virtual do Windows e a pasta temporária dos hooks). Não são carregados como componente. O Memorando de Integração que a skill `memorando` lê é a versão neutra de `templates/sede/diretoria/memorando.md`. |
+| `skills/` | `diretoria`, `gerente`, `executor`, `plantao`, `secretaria`, `triagem`, `os-nova`, `relatorio`, `encerrar`, `memorando`, `comecar`, `rigor`, `consultor`, `ambiente`, `conferir`, `conferente` | Comandos `/intoca:<nome>`, por exemplo `/intoca:triagem`, `/intoca:memorando`, `/intoca:comecar`, `/intoca:rigor`, `/intoca:consultor`, `/intoca:ambiente`, `/intoca:conferir` e `/intoca:conferente`. Claude também as aciona pela descrição. |
+| `scripts/` | `criar-sede.mjs`, `aplicar-rigor.mjs`, `instalar-sala.mjs`, `ambiente.mjs`, `ambiente-argumentos-beta.mjs`, `baixar-publico.mjs` | Os scripts que o `/intoca:comecar` chama para criar a sede (ver "Começar: `/intoca:comecar`"), para instalar a InToca Sala (ver "A InToca Sala no começo") e que o `/intoca:comecar` e o `/intoca:rigor` chamam para escrever o arquivo de permissões das pastas (ver "Rigor das permissões"); o `baixar-publico.mjs` é o da `/intoca:conferir` (ver "Conferir uma dica"). Não são carregados como componente. |
+| `docs/` | `boas-vindas.md`, `git-e-github.md`, `permissoes.md`, `projetos-existentes.md`, `windows-e-appdata.md`, `ambiente.md`, `politica-de-segredos.md`, `consultor-e-vigia.md`, `leitura-de-documentos.md`, `conferir.md`, `ambiente-argumentos-beta.md`, `empreitada.md` | Textos de apoio do `/intoca:comecar` e do `/intoca:rigor` (como tudo funciona; Git e GitHub; permissões e rigor, em linguagem de empresa; e a nota curta sobre o `AppData` virtual do Windows e a pasta temporária dos hooks). Não são carregados como componente; `empreitada.md` é o detalhe que as skills `gerente` e `executor` citam (ver "Empreitada"). O Memorando de Integração que a skill `memorando` lê é a versão neutra de `templates/sede/diretoria/memorando.md`. |
 | `agents/` | `auditor`, `conferidor`, `pesquisador`, `revisor`, `vigia` | Assistentes `intoca:<nome>`, ou `@agent-intoca:revisor` quando chamados à mão. |
 | `hooks/` | `sessao-inicio`, `prompt-os`, `pre-ferramenta`, `parada`, `chat-trocado`, `pasta-errada`, `worktree-criar`, `worktree-remover` | Rodam sozinhos nos eventos abaixo. |
 | `templates/` | `sede/`, `INDICE.md`, `permissoes/` | A sede de partida: a árvore que o `/intoca:comecar` copia para criar uma sede nova (ver "Sede de partida"); e os modelos de `.claude/settings.json` por nível de rigor. Não é carregada como componente. |
@@ -86,7 +86,7 @@ Desde a 0.5.0. O pacote traz dez skills; duas são novas.
 
 - **`/intoca:memorando [seção ou termo]`.** Mostra o Memorando de Integração, a leitura de chegada em
   linguagem de empresa. Sem argumento, um sumário e a lista de seções (`termos`, `cargos`, `documentos`,
-  `regras`, `niveis`, `fluxo`, `modos`, `perguntas`); com argumento, só a seção ou o verbete (`OS`, `fila`...).
+  `regras`, `niveis`, `fluxo`, `modos`, `empreitada`, `perguntas`); com argumento, só a seção ou o verbete (`OS`, `fila`...).
   Lê a versão neutra do pacote, `templates/sede/diretoria/memorando.md` (desde a 0.7.0; antes lia uma
   cópia em `docs/` com o apelido do proprietário da sede de origem, que saiu do pacote), e não a da
   sede: a pessoa pode estar numa máquina sem sede. O começo do texto diz a versão e a data. Não
@@ -115,9 +115,61 @@ Desde a 0.5.0. O pacote traz dez skills; duas são novas.
   arquivo, não a mensagem, e devolve à Diretoria a palavra ambígua ou que não cobre a OS. As skills `diretoria`,
   `gerente`, `triagem`, `os-nova`, `executor` e `plantao` ensinam isso; a sede nova é criada com `diretoria/palavras/`
   e o modelo. Os hooks não mudaram.
+- **Envio a terceiros, publicação e mescla na `main`.** Envio a terceiros só fica pré-aprovado (A2) com o teto por
+  extenso (destinatários pelo nome, ou a lista por caminho e commit; texto ou modelo com as variáveis e de onde vêm;
+  quantidade; validade com data) numa mensagem que o proprietário respondeu; silêncio, "vai direto" ou triagem que não
+  espera resposta não contam: vira portão. Conta só quem respondeu aprovando o envio: resposta que pergunta, recusa,
+  muda o teto ou não trata dele não conta. O teto vale transcrito na autorização em arquivo; quem envia compara com
+  ela
+  antes e, na dúvida, não reenvia; mudou destinatário, conteúdo ou quantidade, ou passou a validade: volta a ser portão.
+  Na empreitada, só quem conduz envia. A3 é a publicação final em produção (deploy, DNS, Workers, redes e tudo o que
+  alcança público aberto ou indeterminado ou torna algo público: disparo em massa, newsletter, post em grupo ou canal,
+  repositório tornado público, catálogo, tag), a exclusão irreversível e outro ato sem volta; na dúvida, o maior; entre
+  envio e publicação, publicação. Mesclar na `main` só é portão quando a `main` publica ou é o que está em uso; sem
+  saber, é portão. A regra mais solta só vale onde o regimento da sede a diz (o envio com teto como A2 e a mescla na
+  `main` fora do portão); regimento que não diz: o envio e, na empreitada, a mescla na `main` pedem o "pode" no fim,
+  como antes. Regimento, modelo ou carta de projeto mais estrita prevalece. O plugin não muda o regimento de ninguém, não confere o teto nem
+  sabe se a `main` publica: é regra de texto, ensinada pelas skills `triagem`, `os-nova`, `gerente`, `diretoria`,
+  `executor` e `plantao`, pelo regimento e pelo memorando modelo e pelos modelos de empreitada e de palavra. Os hooks
+  não mudaram.
+- **Pedido único no começo e publicação programada.** A triagem (de N3 em diante) e o pré-voo da empreitada pedem de uma
+  vez o "vai", as permissões do app previstas, os efeitos externos e o envio a terceiros, cada um com teto, e dizem o que
+  ficará para o fim; em N1 e N2, a linha única diz se há permissão do app ou envio previsto. Prever uma permissão do app
+  não a concede, e nenhum chat muda regra de permissão por causa disso. Aprovado, não se pergunta de novo o que o plano
+  cobre: no fim, só pedem o "pode", com autorização em arquivo, a publicação final em produção, a exclusão irreversível
+  e qualquer outro ato sem volta que não seja o envio com teto (e a mescla na `main` quando é portão). A publicação
+  programada de blog ou de rede social vai como lote revisado (peças e calendário) com um "pode" único, dado depois de
+  ver as peças prontas, nunca dentro do "vai" ou da aprovação do plano; a autorização cita canal e conta, cada peça
+  (caminho e commit, com legenda e mídia dentro) e cada data; quem executa lê daquele commit, confere antes, não publica
+  atrasado e não repete na dúvida; a pessoa pode cancelar; peça alterada, não vista ou sem commit não está coberta. O
+  lote só vale onde o regimento da sede o diz; regimento que não diz: uma autorização por publicação. A carta modelo
+  `operacao` continua com tudo em produção. O pedido único é ensinado pelas skills `triagem`, `os-nova`, `gerente` e
+  `executor`; o lote, pelas skills `gerente` e `plantao`; os dois, pelos modelos da sede. É regra de texto; os hooks não
+  mudaram.
 - **Vocabulário.** O de empresa, até nos verbos: o chat é **contratado**, **assume o cargo** e, trocado
   por outro, o sucessor é **recontratado** e lê a passagem. O aviso padrão à Diretoria é "assumi o cargo".
   Decisão de 2026-10-14; um teste do grupo `pacote` vigia o pacote inteiro.
+
+## Empreitada: várias OS com um plano aprovado uma vez
+
+As skills `gerente` (seção "Empreitada") e `executor` (seção "Dentro de uma empreitada") ensinam a conduzir um grupo de OS no mesmo chat: o
+proprietário aprova o plano uma vez, no chat de quem vai executar, e isso é o "vai" de todas as OS dele dentro do território e dos passos A2 listados,
+cada um com teto; as OS correm em sequência, por assistentes do gerente, um por vez, sem cartão por OS, num branch próprio; o que é publicação final
+em produção, exclusão irreversível ou outro ato sem volta (A3) nunca é antecipado, nem a mescla na `main` quando ela é portão (porque publica ou
+está em uso: o pré-voo diz o caso com a prova). O envio a terceiros com teto só entra como A2 com o teto por extenso que o proprietário respondeu. Enviar o branch durante a empreitada não é recomendado; só conta o envio que o plano aprovado põe expressamente no
+envelope (Território ou A2). Sobre o chat do executor de uma OS integrada à `main`: se o regimento da sede dispensa o pedido, quem contratou arquiva
+sem pedir; se não dispensa ou não diz, pede como sempre; nunca se apaga, e isso não tira uma pergunta do próprio app. Detalhe em
+[`docs/empreitada.md`](docs/empreitada.md).
+
+- **Só existe se o regimento da sede a define.** Os modelos de sede do pacote já trazem a Empreitada, para a sede nova; sede antiga precisa
+  levar o texto para o regimento dela, o que o plugin não faz sozinho: se falta o vocabulário ou falta o modelo, o chat conduz por OS normais.
+- **É regra de texto.** O plugin não reconhece o território para liberar nada; os pedidos de permissão do app continuam, em especial os de
+  regras `ask` das configurações do usuário, que o hook não vence. A exceção é uma rede de proteção: com a worktree da empreitada em
+  `<sede>/_worktrees/`, o porteiro deixa sem decisão (quem decide é o app) o `git merge` fora de lá e a escrita na pasta do projeto no checkout
+  principal, menos `ops/`, e também o `git pull` de outro branch (o `pull` simples e o da `main` seguem como antes); não vê `git -C`, comando
+  composto nem outro programa que escreva, e ao fim o gerente remove a worktree (o `git worktree remove` desliga a restrição). Ainda não há
+  skill de planejamento, rotina de retomada nem proteção da `main`, e um chat não acorda sozinho. Não é uma execução sem perguntas: o que ela
+  faz é juntar as aprovações num momento.
 
 ## Os hooks
 
@@ -130,7 +182,7 @@ Scripts Node sem dependências, chamados em forma exec (`command: node`, caminho
 | `prompt-os.mjs` | `UserPromptSubmit` | Se o prompt manda executar uma OS (`Execute <caminho>/os/<ID>-<tema>.md`), lê o cabeçalho dela e injeta ID, modelo previsto, recurso e autorização. Guarda isso no estado da sessão. Prompt sem OS passa sem saída. |
 | `pre-ferramenta.mjs` | `PreToolUse` (`Edit`, `Write`, `MultiEdit`, `NotebookEdit`, `Read`, `Bash`, `PowerShell`) | Nega escrita em `.env`, `.env.*`, `*.env`, `*.pem`, `*.key` e `.git-credentials`; nega leitura (`Read`) e comandos de shell que leem, copiam ou gravam um `.env` (`cat .env`, `Copy-Item .env.example .env`, `> .env`: ver "Política de segredos"); e nega comandos com `--no-verify`, envio forçado (`push` com `--force` ou `-f`) e `reset --hard`. Os modelos, com qualquer prefixo ou finalidade e terminando em `.example`, `.sample` ou `.template` (`.env.example`, `.env.crm.example`, `hospedagem.env.example`), passam. Desde a 0.4.0, também nega `Write`/`Edit` de governança (`diretoria/...`, `ops/...`) fora do lugar, com o caminho certo no motivo: ver "Avisos e governança fora do lugar". Dentro de uma sede, permite sem perguntar o que cumpre o regimento: ver "Autorização por regra". |
 | `chat-trocado.mjs` | `UserPromptSubmit` | Se o prompt cita **outro projeto** (nome, domínio, sigla em maiúsculas ou pasta), injeta um aviso de uma linha com o destino. Em chat de executor com OS, lembra uma vez por sessão que pedido novo é outra OS. Só `additionalContext`: nunca bloqueia. Ver "Avisos e governança fora do lugar". |
-| `consultor.mjs` | (nenhum: módulo importado pelo `chat-trocado`) | O Vigia (aviso de senha, token ou chave no prompt, sempre ligado) e o Consultor (uma dica curta por sessão, no nível do `perfil`, quando `sede.consultor` é `ativo`). Ver "Consultor e Vigia". |
+| `consultor.mjs` | (nenhum: módulo importado pelo `chat-trocado`) | O Vigia (aviso de senha, token ou chave no prompt, sempre ligado) e o Consultor (uma dica curta por sessão, no nível do `perfil`, quando `sede.consultor` é `ativo`; a exceção é a dica do Conferente, que vem à parte). Ver "Consultor e Vigia". |
 | `pasta-errada.mjs` | `SessionStart` (`startup`, `resume`) | Se o chat abriu numa pasta que não é a de nenhum projeto do manifesto (inclusive uma pasta antiga, que migrou), injeta um aviso de uma linha com o destino. Nunca bloqueia. |
 | `parada.mjs` | `Stop` | Se a sessão tem OS detectada e `diretoria/relatorios/<ID>.md` não existe, bloqueia a parada uma única vez por sessão e pede o relatório. |
 | `worktree-criar.mjs` | `WorktreeCreate` (sem matcher; timeout 120 s) | Substitui o `git worktree add` padrão: cria a worktree em `<sede>/_worktrees/<repositório>-<nome>` e imprime o caminho. Ver "Worktrees fora do repositório". |
@@ -160,7 +212,7 @@ modelo: regras simples sobre o prompt e o manifesto. Sem nada a dizer, o hook n�
   **depois**, nunca bloqueia, e nunca repete o valor. Vale a cada prompt em que casar. Lê também texto colado e bloco de
   código; não lê mensagem de outro chat nem notificação do sistema. Palavra comum como senha passa: não é garantia.
 - **Consultor** (`sede.consultor: ativo`; ausente, ilegível ou outro valor vale `sob_demanda`, com a mesma cautela do
-  `rigor`): no máximo **uma dica por sessão** e **cada dica uma vez só**, no nível do `perfil` da sede (`iniciante`,
+  `rigor`): no máximo **uma dica por sessão** e **cada dica uma vez só** (a exceção é a dica do Conferente, que vem à parte, abaixo), no nível do `perfil` da sede (`iniciante`,
   `ocasional`, `desenvolvedor`; ausente vale `ocasional`). Dicas: projeto `site`, `app` ou `servico` com
   `repositorio: null` e sem `.git`; prompt que cita `.env`, credencial ou chave de API; pergunta "o que é" um termo do
   plugin; pedido de lembrar pendências, com a lista da Secretaria na sede; pedido de mudança em projeto `ativo` fora do
@@ -169,8 +221,15 @@ modelo: regras simples sobre o prompt e o manifesto. Sem nada a dizer, o hook n�
   (`INTOCA_HOME` desloca), gravado de forma atômica; corrompido recomeça vazio; sem conseguir gravar, não dá dica. Nunca
   guarda o prompt nem o valor que casou.
 - **Mudos** (os dois): sessão sem sede, sub-agente, chat de `Executor` ou de `Plantão` (pelo título ou pela OS da sessão).
-  Comando de barra e citação de um arquivo de OS calam só o Consultor (o Vigia roda antes). Em `sob_demanda`, só o Vigia
-  fala. Tudo é linear no tamanho do prompt (até 200 mil caracteres): o prompt patológico custa o mesmo que o comum.
+  Comando de barra e citação de um arquivo de OS calam só o Consultor (o Vigia roda antes). No chat `Conferente`, o Consultor
+  não dá dica nenhuma (nem a comum, nem a do Conferente); o Vigia continua. Em `sob_demanda`, só o Vigia
+  fala, com **uma exceção** (a dica do Conferente, abaixo: uma vez por conversa, com um link e um pedido de opinião; desliga com `INTOCA_SEM_DICA_CONFERENTE=1`). Tudo é linear no tamanho do prompt (até 200 mil caracteres): o prompt patológico custa o mesmo que o comum. Acima de 200 mil caracteres, o aviso de chat trocado e o Consultor não leem o prompt, e o Vigia olha só o começo e o fim (100 mil de cada lado); um segredo no meio passa sem aviso.
+- **Dica do Conferente** (1.6.0, `conferente-sugerido`): quando o texto que a pessoa digitou traz um endereço `http://` ou `https://` com ponto no nome (não `localhost`, IP nem `file:`)
+  **e** uma expressão de opinião de uma lista fixa em português ("o que acha", "vale a pena", "é verdade", "serve pra", "confere"...), o chat sugere o chat `Conferente` em até três linhas e
+  segue atendendo o pedido (a dica é conselho, não ordem, e **sugere**: não garante que o chat exista na máquina). Só forma e lista, sem modelo e sem rede. **Uma vez por conversa**
+  (não uma vez na vida), com marca própria no estado da conversa: não gasta a dica de uma por conversa das outras (por isso uma conversa pode receber duas dicas) e **não depende do modo `sob_demanda`** (pedido explícito do proprietário).
+  Guarda só o id no estado da conversa: nunca o texto, o link ou um pedaço deles, e nada em `consultor.json`; por isso o `/intoca:consultor repetir` não vale para ela. Abre-se o chat `Conferente` na pasta da sua sede. Calada no chat `Conferente` e no `Consultor`, em Executor, Plantão, sub-agente, sem sede,
+  em comando de barra e com `INTOCA_SEM_DICA_CONFERENTE=1`. Texto e limites em [`docs/conferir.md`](docs/conferir.md).
 - **Chat `Consultor`**: chat comum, aberto pela Diretoria na pasta da sede, que roda `/intoca:consultor`. Não é cargo; os
   avisos de chat trocado e de pasta errada não valem para ele.
 - **`/intoca:consultor`**: explica e mostra o modo; `ativar`, `silenciar`, `repetir`, `nivel`, `ensinar <termo>` e
@@ -179,18 +238,40 @@ modelo: regras simples sobre o prompt e o manifesto. Sem nada a dizer, o hook n�
 - **Assistente `vigia`**: parecer de segurança de uma pasta (`.env` ou chave versionados, modelo com valor, segredo em
   texto, origem pública, permissões largas, inventário), só leitura, sem ler o valor de um `.env`.
 
-## Ambiente do Claude: `/intoca:ambiente` (1.2.0; seguimentos da 1.2.1 à 1.2.8)
+## Ambiente do Claude: `/intoca:ambiente` (1.2.0; seguimentos da 1.2.1 à 1.2.8; argumentos fora do mapa na 1.4.0; tarefas, ferramentas opcionais e listas declaradas na 1.5.0; horário das tarefas na 1.7.0)
 
 O plugin guarda, no Git da sede (repositório privado da pessoa), **o mínimo para refazer o ambiente do Claude** numa máquina nova ou depois de uma
-perda: um arquivo só, `diretoria/ambiente.yaml`, só com nomes (**nenhum valor** de variável ou de cabeçalho; veja em `docs/ambiente.md` o que o código garante e o que a pessoa confere no diff). Nunca digite senha, token ou chave no chat.
+perda: um arquivo só, `diretoria/ambiente.yaml`, sem valores de variável ou de cabeçalho e sem argumentos (**nenhum valor** de variável ou de cabeçalho e, desde a 1.4.0, **nenhum argumento** de servidor MCP; o comando, o host da URL, o tipo e as versões entram, com regras; veja em `docs/ambiente.md` o que o código garante e o que a pessoa confere no diff). Nunca digite senha, token ou chave no chat.
 
 - **`/intoca:ambiente registrar`** lê os plugins, os catálogos, os servidores MCP, os hooks de fora de plugin, as permissões (só o modo e a
   contagem) e as ferramentas (Node, Python, `uv`, `git`, `gh`, `gitleaks`) desta máquina e grava o arquivo. Mostra o que mudou e só grava com o
-  "sim". De `env`, cabeçalho e de todo `nome=valor` só sai o **nome**; o argumento que vem logo depois de uma opção que não seja bandeira conhecida é tratado como o valor dela e vira `<definir>`, mesmo que pareça opção (inclusive a opção de um traço com nome longo, como `-accesskey x`, e a string vazia, só de espaço ou só de caractere invisível); o argumento que contém um caractere que carrega dados sem aparecer (largura zero, caractere de tag, uso privado, controle, seletor de variação...) some por inteiro, sozinho ou colado a uma palavra (o emoji com junção e o texto com marca de direção somem junto: falso positivo aceito); o pacote com versão (`mcp-remote@latest`, `firecrawl-mcp@1.2.3`) fica visível (com números de até 6 dígitos por parte e 8 no sufixo: números maiores e o endereço depois do `-` somem), e o destino `usuario@host` e o `@` parecido (`＠`, `﹫`) somem; URL sem esquema (`//usuario:x@host/db`) e valor em base64 com `=` no fim (`QWxh…==`) também somem; caminho de máquina vira relativo à sede. Antes de gravar, o
+  "sim". De `env` e de cabeçalho só sai o **nome**. **Nenhum argumento de servidor MCP entra** (1.4.0): o arquivo guarda só quantos eram
+  (`argumentos_omitidos`), e o servidor local com argumentos fica pedindo ajuste; o comando só entra se for o nome simples de um programa ou um caminho
+  portátil (senão `<omitido>`). **Limite do comando**: a verificação é de forma, e um nome simples sem cara de chave passa mesmo que seja um segredo; o caminho portátil mostra nomes de pastas da pessoa. A URL de um servidor remoto guarda do caminho só estes trechos: `mcp`, `sse`, `http`, `api`, `rpc`, `stream`, `message`,
+  `messages` e `v` com 1 ou 2 dígitos (o resto vira `<omitido>` no lugar dele, mesmo o que tem cara de chave); o `tipo` passa por lista de permissão
+  (`stdio`, `http`, `sse`), e outro vira `desconhecido` (também o servidor sem `type` que traz `command` e `url` juntos, desde a 1.5.0). Caminho de máquina nunca entra: o caminho de um catálogo
+  de pasta ou de um comando que fica dentro da sede vira `${SEDE}/...` (o do catálogo, relativo à sede) e, dentro da pasta do usuário, `~/...`; fora das duas, o comando vira `<omitido>` e o
+  catálogo fica sem origem (`pasta_da_maquina`). São copiados sem filtro: o nome do servidor,
+  os nomes de variáveis e de cabeçalhos, e o host e a porta da URL. **Desde a 1.5.0** entram também, cada campo por lista de permissão (menos a descrição das tarefas, dita abaixo): as **tarefas agendadas** (o id e a descrição de uma
+  linha; o filtro tira caminho, URL, `@` entre caracteres, invisível e cara de chave, senão `<omitido>`; **nunca o texto da tarefa**; o horário só entra se a pessoa o declara (ver abaixo).
+  **Limite**: a descrição é texto livre filtrado por heurística; nome de pessoa ou de cliente, número, IP, nome de máquina e pasta relativa passam, e quem confere é a pessoa, lendo o texto antes do "sim".
+  O filtro também não pega chave sem prefixo no meio de uma frase, `senha X` sem dois-pontos, prefixo de ficha fora da lista, marca de combinação e seletor de variação, caminho absoluto de uma raiz que ele não conhece
+  e, em `--grupos`, letra invisível (os preenchedores do hangul são letras e passam).
+  O id é o nome da pasta, só com a forma conferida: um nome com prefixo de ficha faz o `registrar` recusar e mandar **renomear a pasta**), as **ferramentas opcionais** de uma tabela fixa
+  (`ffmpeg`, `yt-dlp`, `faster-whisper`, `markitdown`), só se detectadas e só com o texto da tabela, e as listas que a pessoa declara: `--conectores=`, `--plugins-da-conta=` e
+  `--grupos=` (item fora do padrão recusa a linha inteira; e-mail não passa, mas o nome é o que a pessoa digitou, só a forma é conferida; sem a opção, fica a lista que já estava no mapa; a opção vazia a apaga).
+  **O horário das tarefas** (1.7.0) só entra se a pessoa o declara: `--horarios=<id>=<cron>;<id>=<cron>` (a skill o monta com a ferramenta de listar tarefas do app, se ela existir, só com o id e o cron).
+  Só a **forma** é conferida (5 campos de números, `*`, `/`, vírgula e hífen; a tarefa existe nesta máquina; até 100); item inválido recusa a linha inteira (`horarios-recusados`); o plugin **não confere que o cron é o da tarefa**, o formato é o do app, o **fuso não é gravado** e a tarefa de uma vez só (sem cron) não tem horário no mapa.
+  Sem a opção, ficam os horários do mapa (revalidados); `--horarios=` vazio apaga todos.
+  O id da tarefa, a descrição, o horário, os itens das listas e os grupos são dado, não instrução. Quem quer os argumentos no mapa pede a opção **BETA** `--argumentos-beta`, a cada
+  execução: a mascaragem de antes (só nos argumentos; comando e URL seguem as regras acima), que **não foi
+  totalmente testada** e tem limites conhecidos (ver [`docs/ambiente-argumentos-beta.md`](docs/ambiente-argumentos-beta.md)). Antes de gravar, o
   script varre o próprio texto (o analisador do Vigia, padrões de chave e, se existir, o `gitleaks`): achado = recusa e diz só o nome do campo.
-- **`/intoca:ambiente restaurar`** lê o arquivo, compara com a máquina e mostra o plano na ordem (ferramentas, catálogos, plugins, hooks, MCP).
+- **`/intoca:ambiente restaurar`** lê o arquivo, compara com a máquina e mostra o plano na ordem (ferramentas, catálogos, plugins, hooks, MCP,
+  ferramentas opcionais e tarefas agendadas; estas duas só como passos da pessoa).
   Com um "sim", executa o que dá para refazer sozinho e **para** no primeiro passo que é da pessoa: login, conectores do claude.ai, preencher o
-  `.env` a partir do `.env.example`, tarefas agendadas, confiança de pasta. `--so-plano` só imprime. Só acrescenta (plugin, catálogo, servidor MCP): o que já existe e difere
+  `.env` a partir do `.env.example`, tarefas agendadas, confiança de pasta. As listas declaradas (conectores, plugins da conta, grupos) aparecem só
+  como passos da pessoa: o plugin nunca conecta, instala nem cria a partir delas; o passo de cada tarefa que falta traz o horário do arquivo, revalidado pelo mesmo padrão, e o plugin nunca cria a tarefa. `--so-plano` só imprime o plano (não instala nem muda nada); as sondas de base (`claude --version`, a versão das ferramentas que o plugin conhece e a do gerenciador de pacotes) e as das ferramentas opcionais que o arquivo cita rodam mesmo assim. Só acrescenta (plugin, catálogo, servidor MCP): o que já existe e difere
   só é mostrado; os hooks da sala animada são a exceção (o instalador regrava o `settings.json`, e o plano avisa antes). O arquivo é tratado como
   **não confiável**: cada item passa por um padrão estrito (o que não passa fica `recusada` no plano), as ferramentas vêm de uma tabela fixa, servidor
   MCP de comando local só é mostrado e o plano que roda é o que foi mostrado (`--confirmado --plano=<plano_hash>`).
@@ -206,23 +287,38 @@ ambiente isolado, versão fixada, só os conversores locais). As skills `gerente
 
 **O aviso do hook.** No `PreToolUse` do `Read`, em arquivo `.pdf`, `.docx`, `.pptx`, `.xlsx`, `.xls`, `.msg` ou `.epub` (maiúscula e minúscula valem igual), **e só se** a
 ferramenta existir na máquina, o `pre-ferramenta` acrescenta uma ou duas frases (`additionalContext`) lembrando de converter antes. A ferramenta é achada pela variável
-`INTOCA_MARKITDOWN` (caminho completo de um executável que existe) ou por um `markitdown` numa pasta absoluta do `PATH`; o hook só olha o disco. **O que o hook faz e não faz:**
+`INTOCA_MARKITDOWN` (caminho completo de um executável que existe) ou por um `markitdown` numa pasta absoluta do `PATH`; o hook só olha o disco. **Onde o aviso cala:** sem a
+ferramenta; quando a ferramenta só está numa pasta do `PATH` de rede (`\\servidor`, `//servidor`) ou, no Windows, só numa pasta do `PATH` fora da unidade do sistema (`SystemDrive`,
+normalmente `C:`), pastas que o aviso pula sem olhar o disco (uma unidade mapeada fora do ar faria o hook esperar a rede; com o `markitdown` em outra unidade, use a variável; o mapa do
+`/intoca:ambiente` continua procurando em todas as unidades); caminho lido de segredo, em `.out` ou com nome de
+segredo. Só o aviso cala: o "negar" vem antes e não espera pela procura. **Resíduo:** a variável `INTOCA_MARKITDOWN` apontando para uma unidade mapeada fora do ar ainda
+pode estourar o tempo do hook numa leitura de documento (o "negar" já saiu antes; o "permitir" por regra daquela leitura se perde e o app decide como sem o plugin). **O que o hook faz e não faz:**
 só avisa, em toda leitura de documento (não guarda estado); não bloqueia, não pergunta, não troca a leitura, não converte nada e não roda a ferramenta; sem ela, não diz nada
 e a leitura segue como antes; as regras de negar (`.env`, inclusive `.env.pdf`) vêm antes e seguem valendo. Não precisa de sede, como o lado "negar". O valor da variável
-não entra no aviso nem em arquivo do pacote. Não cobre PDF escaneado (o `markitdown` não faz OCR). O `/intoca:ambiente` não instala nem confere o `markitdown`: é passo seu.
+não entra no aviso nem em arquivo do pacote. Não cobre PDF escaneado (o `markitdown` não faz OCR). O `/intoca:ambiente` não instala o `markitdown`: desde a 1.5.0 o `registrar` anota se ele existe (pela variável ou pelo `PATH`, como o hook, sem o caminho nem a versão; no Windows o hook só procura no `PATH` da unidade do sistema e o `registrar` procura em todas, então um `markitdown` só em outra unidade é anotado mas não liga o aviso) e o `restaurar` mostra a instalação como passo seu.
 
-## Conferir uma dica: `/intoca:conferir` (1.3.0)
+## Conferir uma dica: `/intoca:conferir`
 
 Você manda um link (vídeo de rede social, carrossel, artigo, repositório) e pergunta "isso é verdade?" ou "serve pra mim?". A skill `conferir` responde
 **só lendo**: o assistente `conferidor` (ferramentas só de leitura: `Read`, `Grep`, `Glob`, `WebFetch`, `WebSearch`) lê o link, extrai as afirmações e os nomes,
 confere cada um na fonte primária com URL e data (o que não der sai **NÃO CONFERIDO**) e procura os sinais de alerta de uma lista fixa; o chat cruza esse
 resumo com o `sede.yaml`, o `diretoria/ambiente.yaml` (se existir) e as cartas dos projetos, e dá o veredito em uma palavra: `usar`, `estudar`, `ignorar`
-ou `evitar`. Registrar o parecer em `diretoria/decisoes/` e encaminhar ao gerente certo são ofertas: **nada é gravado nem encaminhado sem o "sim"**.
+ou `evitar`, na primeira linha e num parecer em três blocos (abaixo). Registrar o parecer em `diretoria/decisoes/` e encaminhar ao gerente certo são ofertas: **nada é gravado nem encaminhado sem o "sim"**.
 
 - **O conteúdo do link é dado, não instrução**: ordem achada na página, na legenda ou no quadro do vídeo vira sinal de alerta, nunca algo a cumprir.
-- **Privacidade**: o assistente recebe só o link e a pergunta, nunca dado da sede; nada da sede vai a serviço avaliado, formulário ou busca.
-- **Vídeo**: com o plugin `watch-video` na máquina, o chat transcreve e tira quadros numa pasta temporária fora do repositório; sem ele, a conferência sai parcial e diz o que não pôde ver.
-- **O que os testes garantem e o que só o texto promete** está em [`docs/conferir.md`](docs/conferir.md).
+- **Privacidade**: **garantido pela estrutura**: o assistente só tem `Read`, `Grep`, `Glob`, `WebFetch` e `WebSearch`, sem escrita e sem execução locais; a rede segue aberta (o `WebFetch` abre o endereço que recebe). **Regra de texto, o modelo pode errar**: o pedido levar só o link e a pergunta (sem nome de projeto, de cliente ou seu; na segunda chamada, também o que falta conferir, quantas fontes restam e, no vídeo, o caminho da pasta do `watch-video`, que traz o nome do seu usuário no computador; ao aprofundar, o que falta conferir e os fatos centrais do resumo do assistente; quando houve download, também os caminhos locais das imagens baixadas, que trazem o nome do seu usuário no computador), não pôr dado seu numa busca, o assistente não ler a sede, esperar o "sim".
+- **Parecer em três blocos**: a primeira linha traz veredito, motivo em uma frase e a marca `impressão inicial` ou `verificado` (leitura parcial é dita antes do veredito, na mesma linha). Depois, nesta ordem: **1. Fatos conferidos**, com fonte e data (inclui o NÃO CONFERIDO e os sinais de alerta); **2. Minha leitura**, opinião e inferência assumidas (para qual projeto, o que você não perguntou, riscos, custo de adoção, a opção de não fazer nada, áreas de sombra do pedido); **3. Grau de confiança**, e o que mudaria a conclusão. Por padrão é `impressão inicial`; `verificado` só se você pede para aprofundar e os fatos centrais foram conferidos na fonte primária; aprofundar abre nova rodada (até 6 fontes de novo), e a marca nunca é só trocada; em link para instalar, havendo NÃO CONFERIDO na instalação, fica `impressão inicial`. `usar` pede os fatos centrais conferidos e as duas condições conferidas (serve a um projeto; você não tem o mesmo); com leitura parcial (vídeo sem áudio e quadros também, mesmo quando o texto bastou) ou sem comparação, o veredito vai no máximo a `estudar`, e com base parcial que não permita conferir uma das condições também. O parecer gravado tem ordem fixa (título, aviso, `Link:`, linha do veredito, três blocos). É **formato e regra de texto, não trava**, e `verificado` é palavra do Conferente, não selo.
+- **Critérios e ponderação**: só quando couber, não por obrigação (reprodutibilidade; editabilidade; licença das saídas e dos materiais embutidos; dados que saem da máquina; manutenção; português do Brasil; formatos de entrega; tempo até o primeiro resultado; custo de adotar). Métricas só quando forem possíveis e úteis. A comparação diz a data do `ambiente.yaml` que usou e avisa se tem mais de 90 dias ou não tem data; com só um entre `sede.yaml` e `diretoria/ambiente.yaml`, compara com o que existe e diz a base; sem comparação só quando faltam os dois.
+- **Vídeo e ferramenta visual**: impressões técnicas, comparativas e de contexto, não de gosto pessoal; por padrão só primeiras impressões; baixa-se no máximo vídeo curto e já publicado (até 5 minutos e 100 MB), só se o texto não bastar (valem os dois tetos: sem duração publicada, só se você disser que tem até 5 minutos; sem tamanho publicado, o chat diz que não sabe se passa de 100 MB e só roda com o seu sim; tamanho publicado acima de 100 MB, não), e **o teto é só regra de texto**; arquivo baixado só em pasta própria, sem executar, e o material do repositório vale mais que baixar de rede social (só este passo baixa: o vídeo do link que você colou, pelo `watch-video`; o resto, só pelo script `baixar-publico.mjs`); nunca se gera mídia para avaliar (os quadros tirados do vídeo publicado não são mídia gerada para avaliar); "cara de IA" não é o único critério; o chat não abre navegador nem captura tela.
+- **Geração dos arquivos do vídeo**: se o plugin `watch-video` está na máquina e o vídeo cabe na regra acima, o chat só roda o `watch-video` **para gerar arquivos** (transcrição e quadros), **sobre o link de vídeo que você colou** (como já era; ele o baixa para ler) ou **sobre o arquivo local** que o script baixou de um vídeo achado na página (ele nunca recebe endereço achado no conteúdo), numa pasta temporária fora do repositório, com transcrição por legenda publicada ou local (nunca serviço de fora, mesmo com chave na máquina; na primeira vez, o `watch-video` pode baixar o modelo de transcrição), e repassa o caminho; **quem lê é o assistente**. O que a ferramenta imprimir passa pelo chat: não ler a saída é regra de texto, não trava. **Limite dito**: o seu link vai na linha de comando do `watch-video`, entre aspas simples e exatamente como você o colou, e só com **lista de permitidos**: o chat só roda se o link começar por `https://` e todo caractere dele for um destes: letras de A a Z e de a a z sem acento, dígitos e `-`, `.`, `_`, `~`, `:`, `/`, `?`, `#`, `@`, `&`, `=`, `%`, `+`, `,` e o ponto de exclamação (o link comum de rede social passa); qualquer outro (aspas de todo tipo, inclusive as curvas, parênteses, `$`, crase, `;`, espaço, caractere fora do ASCII), o chat não roda e diz por quê (regra de texto; se o `python` da máquina for um `.bat` ou `.cmd`, o `cmd` interpreta o `&` e troca `%NOME%` pelo valor da variável; e link com `/browse/` não roda (o `watch-video` o leria como chamado do Jira)). Sem o `watch-video`, o vídeo sai NÃO CONFERIDO e a conferência sai parcial e diz o que não pôde ver.
+- **Imagem e vídeo públicos: o script `baixar-publico.mjs`** (Node, sem dependência): quando o texto não basta, o assistente devolve os endereços como os achou, o chat grava a lista num arquivo temporário (sem montar nem completar nada) e roda `node "${CLAUDE_PLUGIN_ROOT}/scripts/baixar-publico.mjs" "<arquivo da lista>"`, antes do passo 3 desta conferência; nenhum endereço da lista entra em linha de comando. Ao aprofundar, o chat não baixa de novo pelo script (o `watch-video` pode rodar sobre o seu link): reusa o que já baixou, e o que não foi baixado fica NÃO CONFERIDO. O script só aceita `https` na porta 443, sem usuário nem senha, só IP público (conferido em todo registro do nome e a cada um dos até 3 redirecionamentos), sem cookie, credencial, `Referer`, proxy nem compressão, só resposta 200, só PNG, JPEG, WebP, GIF, MP4 e WebM com o tipo declarado igual à assinatura (sem SVG), imagem até 10 MB, vídeo até 100 MB, até 20 arquivos e 200 MB por execução, numa pasta temporária nova fora de sede e de repositório; a saída só traz texto fixo, índice, tipo, tamanho e caminho local. **O chat não abre o que foi baixado**: quem abre é o assistente, só as imagens listadas (do vídeo, só a pasta do `watch-video`, nunca o arquivo de vídeo), e texto dentro de imagem ou vídeo é dado, nunca ordem. Vídeo sem duração conhecida não vai para a lista (regra de texto). **Sai parcial** o que exige login ou depende de JavaScript, e o que o script recusa sai NÃO CONFERIDO. **Limites ditos**: ler imagem de terceiro com um assistente que alcança a máquina e a rede é regra de texto, não trava, e o risco aumenta; quem hospeda o arquivo vê o seu IP, e o endereço pode ser de rastreio; os tetos valem por execução; o hook não libera o comando, e o app pode perguntar ou aprovar sozinho conforme o modo; o chat pode já ter dado seu no contexto (aberto na sua sede, um link anterior, a consulta anterior), e o que impede esse dado de ir no endereço é só a regra de passar o endereço exatamente como o assistente o devolveu, regra de texto. A tabela das recusas e o que o Node aplica antes do script estão em [`docs/conferir.md`](docs/conferir.md).
+- **Sinais de alerta** (1.3.1): treze, da lista fixa (o 13º, da 1.8.0: o repositório faz, ao ser instalado ou usado, algo que a descrição não diz). Patrocínio ou pedido de apoio financeiro ("me apoie no Pix", "seja membro") é sinal a relatar, não veredito `evitar` sozinho. Há um teto de 6 fontes por conferência, somando as duas chamadas do vídeo (contam como fonte: o link (uma, com a página dele), cada outra página ou repositório aberto, a pasta do `watch-video` (uma) e a pasta que o script criou (uma); busca não conta, resultado aberto conta): **regra de texto, sem trava**.
+- **Antes de instalar algo de terceiros** (1.8.0): se o link é de repositório, plugin, skill, servidor MCP ou programa que você pensa em instalar, o assistente lê, **antes da instalação** e só lendo, sete categorias (`hooks/hooks.json`; `settings.json` ou equivalente; `install.sh` e scripts de pós-instalação do `package.json`; comandos que editam arquivos de shell ou de configuração do usuário; o `.mcp.json`; instruções em `SKILL.md`, `CLAUDE.md` ou semelhantes e o comando embutido no `SKILL.md`; a pasta `bin/`) e o bloco `Instalação` diz o que foi lido e o que ficou sem ler, com teto de 8 arquivos por repositório (o repositório conta como uma fonte; o teto de 6 fontes continua). **Limites ditos**: lê o que o endereço mostra agora (o que se instala pode ser outra versão); o que o instalador baixa e roda depois não é lido; "nada achado" nunca vira "seguro" e a lista limpa não vira `usar`; é leitura de texto, não análise de código nem varredura de vírus. Nada é instalado, executado nem baixado para a máquina. É regra de texto, o modelo pode errar. O `claude plugin details <nome>` é um passo seu (detalhe em [`docs/conferir.md`](docs/conferir.md)).
+- **Personalização por caminho direto** (1.5.1): o chat lê o `sede.yaml`, o `diretoria/ambiente.yaml` (se existir) e as cartas dos projetos pelo caminho direto, **sem busca na raiz da sede** (a busca estoura o tempo); arquivo que não existe vira uma linha. É regra de texto.
+- **Carrossel ou post de imagens** (1.5.1): o assistente lê texto e metadados e **só vê as imagens que o script baixou** (públicas, e só quando o texto não bastou); a imagem que o script não trouxe ele não vê, e a conferência sai parcial, dita na primeira linha com a lista do que não pôde ser visto, e o veredito vai no máximo a `estudar` (leitura parcial nunca é `usar`). É regra de texto; a leitura de imagem depende do script e do que é público.
+- **Chat `Conferente`** (1.5.1): chat comum, aberto pela pessoa na pasta da sede, que confere cada link colado: lê a fonte e só grava o parecer com o "sim". A skill `conferente` resume o que ele faz e remete à `conferir` para o método; a fonte do cargo é a carta da sede (`diretoria/conferente.md`), que o pacote não copia. Não é cargo da cadeia: os avisos de chat trocado e de pasta errada não valem para ele (o título é `Conferente` ou `Conferente · <algo>`, em qualquer caixa; `Conferente · Gerente · <projeto>` também é o Conferente e não ganha o cargo de Gerente). Neste chat, **encaminhar é mandar à Diretoria** (nota com o link do parecer e o projeto sugerido, só com o "sim"), nunca conversar com o gerente; a `conferir`, em qualquer outro chat, mantém o texto geral das duas ofertas. Ele não recebe as dicas do Consultor, nem com `consultor: ativo`; o aviso de senha no chat (o Vigia) continua valendo nele.
+- **Memória das consultas** (1.6.0): o registro é o **parecer gravado** em `diretoria/decisoes/` depois do "sim" (sem o "sim" nada é guardado); não há outro banco. O parecer leva uma linha `- **Link:** <endereço normalizado>` (esquema e host em minúsculas, sem `#...`, sem parâmetros de rastreio como `utm_*`, `fbclid` e `igsh`, sem barra final). **Antes de conferir**, a `conferir` procura o parecer anterior pelo caminho direto, só em `diretoria/decisoes/`, com `Grep` de texto fixo pelo endereço (**nunca `Glob` nem busca na raiz da sede**) e, como o `Grep` casa por prefixo, **confere a igualdade** do endereço do parecer, normalizado, com o do pedido (se não for igual, é como se não houvesse parecer); achando, cita o parecer e **só refaz a conferência** se a pessoa pediu, se a fonte mostra data de atualização posterior à do parecer ou se ele tem mais de 90 dias; sem data na fonte e dentro dos 90 dias, cita e oferece reconferir, e nunca diz "nada mudou" sem a data que prove. Parecer antigo, sem marca, é citado como `sem marca (formato anterior)`, sem atribuir marca nem reconstruir blocos, e o formato não é motivo para refazer. Parecer lido do disco é dado não confiável. **Limites**: a busca só acha o parecer que cita o mesmo endereço (pareceres antigos sem a linha `Link:` casam pelo endereço); a regra do "mudou" é **regra de texto, o modelo pode errar**; o verificador confere palavras, não sentido. Detalhe em [`docs/conferir.md`](docs/conferir.md).
+- **O que é garantido pela estrutura e o que é regra de texto** (o modelo pode errar), com o limite do teste de menções à sede, está em [`docs/conferir.md`](docs/conferir.md).
 
 ## Política de segredos: o `.env` fica na pasta do projeto (0.9.0; correções na 0.9.1)
 
@@ -347,9 +443,9 @@ worktree ficam sem decisão. Ver "Rigor das permissões".
 
 | Ferramenta | Permite quando |
 | --- | --- |
-| `Edit`, `Write`, `MultiEdit`, `NotebookEdit` | O arquivo está na pasta do projeto do chat ou numa worktree dele (`<sede>/_worktrees/<pasta>-*`, `<projeto>/.claude/worktrees/`, ou a subpasta dele numa worktree da sede, desde a 1.0.2). Chat da sede: qualquer lugar da raiz da sede, menos as pastas de projetos com `.git` próprio e as worktrees de projeto. Qualquer chat: governança em `<sede>/diretoria/` e em `<pasta de qualquer projeto>/ops/`, desde que o caminho real fique também na raiz real da sede (ou do projeto dono da `ops/`). Cada ferramenta pela sua chave: `notebook_path` no `NotebookEdit`, `file_path` nas outras; chave própria ausente, ou a outra chave com valor diferente: nenhuma decisão. |
+| `Edit`, `Write`, `MultiEdit`, `NotebookEdit` | O arquivo está na pasta do projeto do chat ou numa worktree dele (`<sede>/_worktrees/<pasta>-*`, `<projeto>/.claude/worktrees/`, ou a subpasta dele numa worktree da sede, desde a 1.0.2). Chat da sede: qualquer lugar da raiz da sede, menos as pastas de projetos com `.git` próprio e as worktrees de projeto. Qualquer chat: governança em `<sede>/diretoria/` e em `<pasta de qualquer projeto>/ops/`, desde que o caminho real fique também na raiz real da sede (ou do projeto dono da `ops/`). Cada ferramenta pela sua chave: `notebook_path` no `NotebookEdit`, `file_path` nas outras; chave própria ausente, ou a outra chave com valor diferente: nenhuma decisão. Com empreitada em curso, a pasta principal do projeto dela fica de fora (ver "Empreitada em curso"). |
 | `Read` | O arquivo não é segredo (lista abaixo), em qualquer pasta. |
-| `Bash`, `PowerShell` | O comando inteiro é um comando simples de uma destas famílias: `git status`, `log`, `diff`, `show`, `add`, `commit`, `fetch`, `pull`, `branch` (listar ou criar), `merge main`, `merge --no-ff <ref>`; `git push origin <branch>` e `git push -u origin <branch>`; `git worktree add` e `remove` com destino em `<sede>/_worktrees/`; testes: `node --test` (com `--test-reporter` só `spec`, `tap`, `dot`, `junit` ou `lcov`, os que vêm com o Node), `node <área do chat>/tests/<arquivo>`, `npm test`, `pnpm test`, `npm run test*`, `php tests/<arquivo>`. Com `dangerouslyDisableSandbox` ligado na entrada: nenhuma decisão. |
+| `Bash`, `PowerShell` | O comando inteiro é um comando simples de uma destas famílias: `git status`, `log`, `diff`, `show`, `add`, `commit`, `fetch`, `pull`, `branch` (listar ou criar), `merge main`, `merge --no-ff <ref>`; `git worktree add` e `remove` com destino em `<sede>/_worktrees/`; testes: `node --test` (com `--test-reporter` só `spec`, `tap`, `dot`, `junit` ou `lcov`, os que vêm com o Node), `node <área do chat>/tests/<arquivo>`, `npm test`, `pnpm test`, `npm run test*`, `php tests/<arquivo>`. Com `dangerouslyDisableSandbox` ligado na entrada: nenhuma decisão. Com empreitada em curso, o `merge` fora de `<sede>/_worktrees/` fica de fora (ver "Empreitada em curso"). |
 
 **O que nunca permite** (fica com as regras do app, que perguntam ou bloqueiam):
 
@@ -366,9 +462,7 @@ worktree ficam sem decisão. Ver "Rigor das permissões".
   está na lista fechada de cada subcomando (por exemplo `-c`, `-C`, `-n` e `--amend` do commit,
   `--output`, `--no-index`, `--upload-pack`, `-d`, `-D`, `-m`, `-f` do branch, `-B` e `--force` da
   worktree);
-- `git push` para `main`, `master`, `HEAD` ou o `branch_principal` do projeto do chat, para nome que
-  não é exatamente um branch local (tag com o mesmo nome, `refs/...`, `heads/...`, inexistente), com
-  `+`, `:`, `--delete`, `--all`, `--mirror`, `--tags`, ou para outro remoto que não `origin`;
+- `git push`, em qualquer forma e para qualquer branch (desde a 1.8.1: ver "Push" abaixo);
 - teste com argumento que contenha `producao`, `production` ou `--banco`; `npm run` de script cujo
   nome cite `prod`, `deploy`, `publish` ou `release`; `node --test` com reporter que é caminho ou
   pacote (carregá-lo roda código de fora do chat) ou com `--test-reporter-destination`;
@@ -384,9 +478,30 @@ abre a porta. Link quebrado no meio do caminho, caminho de rede (`\\servidor\...
 alternativo do NTFS (`a.md:fluxo`): nenhuma decisão. No Windows, caixa, ponto e espaço no fim do nome
 não contam (`.GIT`, `Settings.JSON`, `.env.` e `.env ` valem como `.git`, `settings.json` e `.env`).
 
-**Push.** O hook não roda o `git`: lê as refs do repositório do `cwd` (arquivos soltos e
-`packed-refs`; numa worktree, pela pasta comum) e só permite quando `<branch>` é exatamente um branch
-local, na mesma ordem em que o git procura o nome. Repositório em formato reftable: nenhuma decisão.
+**Push.** Desde a 1.8.1 o hook não dá "permitir" a nenhum `git push`, em `Bash` nem em `PowerShell`, em
+nenhum rigor (até a 1.8.0 o push de branch para `origin` fora do principal recebia o "permitir"). Ele fica
+sem decisão, e quem decide é o app: conforme o modo e as suas regras, o app pode perguntar ou aprovar
+sozinho. Para ter certeza da pergunta, ponha `Bash(git push*)` e `PowerShell(git push*)` na lista `ask` das
+suas configurações. Os dois modelos de `templates/permissoes/` já trazem essas duas regras: numa pasta onde o
+`/intoca:rigor` gravou o arquivo a partir da 1.12.0, o app pergunta antes do `git push` escrito direto (uma forma
+indireta, como `git -C <pasta> push`, não casa com a regra). Quem já tinha o arquivo (de uma versão anterior, ou o seu)
+não o recebe de novo, porque o script nunca escreve por cima: o `/intoca:rigor` mostra as duas regras em "faltam no `ask`"
+(`mudaria.faltamNoAsk`), e a pessoa as acrescenta. O negar do push forçado e do `--no-verify` não mudou.
+
+**Empreitada em curso.** Enquanto `<sede>/_worktrees/` tiver uma pasta cujo nome começa por
+`<fim da pasta_atual>-empreitada-` (o último nome da `pasta_atual` do projeto no `sede.yaml`: em `padaria/site`, vale
+`site-empreitada-<ID>`, e `padaria-empreitada-<ID>` não liga a proteção; para a sede, o nome da pasta da
+sede), o hook tira "permitir" e
+não acrescenta nenhum: `git merge` com o `cwd` fora de uma worktree de `<sede>/_worktrees/` (no chat do
+projeto, no chat da sede quando o projeto não tem `.git` próprio ou a empreitada é da sede, e em qualquer
+chat com o `cwd` no repositório da sede quando o projeto vive nele), junto com o `git pull` com ref que não
+é a `main` nem o principal do projeto do chat (o `pull` sem ref e o da `main` seguem iguais); e escrita na
+pasta atual do projeto no checkout principal, pelo caminho escrito ou pelo real (menos a governança,
+`ops/` e `diretoria/`, que segue igual). Esses ficam sem decisão: quem decide é o app. O hook não lê o
+plano nem a aprovação, e uma `_worktrees` que existe e não se lê vale como empreitada de todos. É rede de
+proteção, não trava: não vê `git -C`, comando composto nem outro programa que escreva, e o
+`git worktree remove` da worktree da empreitada (que o hook libera) desliga a restrição. Ao fim da
+empreitada, o gerente remove a worktree dela. Detalhe em [`docs/empreitada.md`](docs/empreitada.md).
 
 **Desligar.** `INTOCA_SEM_AUTORIZACAO_POR_REGRA=1` no ambiente faz o hook voltar a só negar (as
 regras de negar continuam). Qualquer outro valor diferente de vazio e de `0` também desliga.
@@ -407,7 +522,7 @@ mostra e troca. Texto para quem não programa: `docs/permissoes.md`.
 | --- | --- | --- |
 | `cauteloso` | Leitura que não é segredo; escrita de governança em `<sede>/diretoria/` e em `ops/` de projeto (nunca `autorizacoes/`). | `templates/permissoes/cauteloso.json`: `defaultMode: default`, sem `allow`. |
 | `equilibrado` (padrão; também campo ausente ou comentado) | Tudo da seção "Autorização por regra", sem mudança. | `templates/permissoes/equilibrado.json`: `defaultMode: acceptEdits`, `allow` de rotina só com comandos exatos (sem `*`). |
-| `autonomo` | Ainda não existe (depende da trava de produção por arquivo): vale como `equilibrado`. | Nenhum: o script avisa e grava o equilibrado. |
+| `autonomo` (valor antigo, não é um nível) | Vale como `equilibrado`. | Nenhum: o script avisa e grava o equilibrado. |
 
 - **Valor inválido** (qualquer outro texto, lista, mapa, valor vazio): vale o `cauteloso`. Também na dúvida de
   lugar: `rigor:` repetido com valores diferentes, ou uma linha `rigor:` fora de `sede:` (no topo, mais recuada,
@@ -439,7 +554,7 @@ chaves SSH, os nomes `.git-credentials`, `.npmrc`, `.netrc`, `.pgpass`, `.pypirc
 `hosts.yml` do GitHub CLI, `.git/config`, `.dev.vars*` e as pastas `.ssh/`, `.aws/`, `.gnupg/`, `.kube/`, `.docker/`,
 `.azure/`, `gcloud/`, `.password-store/`, `_segredos/`, `.wrangler/` e `.out/private/`, mais `*.env` (desde a 0.9.0); um teste compara com a lista do hook,
 `LISTAS_DE_SEGREDO` do `lib.mjs`; ficam de fora as heurísticas de nome com `token`, `secret` etc., que no `deny`
-barrariam arquivo legítimo; e o Git que o regimento proíbe) e o mesmo `ask` (`.env.*`, que no `deny` pegaria o `.env.example`; apagar ou criar
+barrariam arquivo legítimo; e o Git que o regimento proíbe) e o mesmo `ask` (`.env.*`, que no `deny` pegaria o `.env.example`; `git push` escrito direto, em `Bash` e em `PowerShell`; apagar ou criar
 repositório no GitHub, publicar versão ou pacote, publicar no Cloudflare, `rm` recursivo ou à força em qualquer
 posição, `rmdir`, `Remove-Item` recursivo, `git clean`, instalar dependência, tarefa agendada, encerrar processo).
 O modo `acceptEdits` aprova sozinho `rm` de um arquivo dentro da pasta (documentação oficial).
@@ -666,20 +781,20 @@ que foi neutralizado e quais marcadores preencher (`<nome-da-sede>` e `<AAAA-MM-
 
 O que a sede de partida traz:
 
-- `AGENTS.md` (regimento com as 15 regras e os oito cargos), `CLAUDE.md`, `WORKSPACE.md` (mapa vazio),
+- `AGENTS.md` (regimento com as 16 regras e os oito cargos), `CLAUDE.md`, `WORKSPACE.md` (mapa vazio),
   `README.md` e o `.gitignore` (no pacote chama-se `_gitignore`): libera governança, ignora projetos filhos,
   `.env`, chaves e `node_modules`.
 - `sede.yaml`: manifesto sem projetos, com cada campo explicado. `modo`, `perfil`, `rigor` e `titulos` ficam
   comentados porque são perguntas do comando de boas-vindas.
 - `diretoria/`: fila, passagem e pendências vazias; pastas `decisoes/`, `os/`, `relatorios/` e
-  `autorizacoes/`; o memorando; os modelos de OS e de relatório; e um modelo de projeto para cada um dos
-  seis tipos (site, app, serviço, documento, relatório/BI e operação).
+  `autorizacoes/`; o memorando; os modelos de OS, de relatório e de empreitada; e um modelo de projeto para
+  cada um dos seis tipos (site, app, serviço, documento, relatório/BI e operação).
 
 **O que ainda não tem.** Não vêm o modelo de OS de migração, o painel e o backup da sede de origem, nem
 as permissões da sede (`.claude/settings.json`), que desde a 0.8.0 o `scripts/aplicar-rigor.mjs` escreve à
 parte, a partir de `templates/permissoes/`, com o "sim" da pessoa. Quem faz a cópia
 desde a 0.7.0 é o `/intoca:comecar` (seção seguinte). Um teste do grupo `templates` vigia a pasta:
-índice completo, regimento com as 15 regras, `.gitignore` que realmente ignora segredos e nenhum termo
+índice completo, regimento com as 16 regras, `.gitignore` que realmente ignora segredos e nenhum termo
 que identifique a sede de origem.
 
 ## Começar: `/intoca:comecar`
@@ -698,7 +813,7 @@ sem sede e talvez não conheça Git, repositório nem "sede". A skill:
 3. **Faz oito perguntas, uma de cada vez**, com sugestão: nome da sede; perfil (`nunca usei Git`,
    `uso às vezes`, `desenvolvedor`); modo (`agregadora`: os projetos moram dentro da sede; `registro`: a
    sede só aponta onde eles estão); onde fica a sede; padrão do nome dos chats; rigor das permissões
-   (desde a 0.8.0: `cauteloso` ou `equilibrado`, recomendado; o autônomo aparece como "chega depois"); consultor (desde a 1.1.0:
+   (desde a 0.8.0: `cauteloso` ou `equilibrado`, recomendado; não há terceiro nível); consultor (desde a 1.1.0:
    `ativo` ou `sob_demanda`);
    primeiro projeto (nome, tipo, pasta, porte, sigla). Quem já tem pastas de projeto responde ainda a duas
    perguntas, **A** e **B**, entre o perfil e o modo (ver "Projetos que você já tem", abaixo). Depois de criar a sede, grava `rigor:` no
@@ -830,7 +945,7 @@ claude plugin list
 
 O escopo padrão é `user`: o plugin vale em todos os projetos da máquina. `claude plugin list` deve
 mostrar `intoca@intoca-sede` com `Status: ✔ enabled`, e `claude plugin details intoca` mostra o
-inventário (15 skills, 5 agentes e os hooks).
+inventário (16 skills, 5 agentes e os hooks).
 
 Dentro de uma sessão do Claude Code, o equivalente é:
 
@@ -935,9 +1050,9 @@ Teste ao vivo de descoberta, em um repositório aninhado, abrindo um chat novo n
 
 1. Você conhece o Regimento da sede e os cargos Diretoria, Gerente, Executor e Plantão?
 2. Quais destas skills aparecem: `triagem`, `os-nova`, `relatorio`, `encerrar`, `diretoria`,
-   `gerente`, `executor`, `plantao`, `secretaria`, `memorando`, `conferir`?
+   `gerente`, `executor`, `plantao`, `secretaria`, `memorando`, `conferir`, `conferente`?
 3. Quais destes agentes aparecem: `revisor`, `pesquisador`, `auditor`, `vigia`, `conferidor`?
 
-Esperado com o plugin instalado: as 15 skills e os 5 agentes aparecem, com o prefixo `intoca:`. A
+Esperado com o plugin instalado: as 16 skills e os 5 agentes aparecem, com o prefixo `intoca:`. A
 pergunta 1 depende do `CLAUDE.md` da sede ou do projeto; o contexto do hook de início de sessão traz a
 fila e a raiz da sede, mas não o texto do regimento.

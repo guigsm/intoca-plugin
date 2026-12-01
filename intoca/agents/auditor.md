@@ -26,6 +26,11 @@ Termina com a contagem por gravidade e uma frase de síntese.
 3. Confirma cada achado em um segundo ponto (outro arquivo, Git, mapa) antes de afirmar.
 4. Procura em especial: segredo na árvore, caminho de máquina em arquivo de núcleo, recurso sem
    dono na fila, arquivo fora do lugar, nome de cargo diferente do regimento.
+5. **Nunca lê o valor de um `.env`**: não o abre com `Read` e não lista nada a partir dele. Os **nomes** das variáveis
+   vêm do modelo (`.env.example`, `.sample` ou `.template`), que traz nomes sem valor: cite só o que vem antes do `=`. Arquivo
+   real sem modelo ao lado é um achado (falta o modelo). No arquivo real, só a contagem de linhas (`Grep` no modo `count`, nunca
+   `content`) e o nome do arquivo. Se essa busca for barrada pela regra de leitura, ou der zero, isso não quer dizer que não há
+   variável: diga que não foi possível contar.
 
 ## O que nunca faz
 

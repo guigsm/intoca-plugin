@@ -18,7 +18,7 @@
 // Regras: nunca sobrescreve (arquivo que já existe sai como "jaExistia", com o trecho para colar à mão e o que
 // mudaria); só escreve na sede e nas pastas `pasta_atual`/`pasta_futura` do manifesto, nunca em outra pasta, em
 // caminho com ".." nem em caminho que passe por link ou junção; um alvo recusado recusa o pedido inteiro, antes
-// de escrever qualquer arquivo. O nível autonomo ainda não existe e vira equilibrado, com aviso. O arquivo
+// de escrever qualquer arquivo. O valor antigo autonomo não é um nível e vira equilibrado, com aviso. O arquivo
 // escrito é cópia exata do modelo: nenhum caminho de máquina vai para ele. Não lê INTOCA_RIGOR para decidir o
 // que escreve (a variável é para teste e uso temporário do hook).
 import { readFileSync, writeFileSync, mkdirSync, lstatSync, realpathSync } from 'node:fs';
@@ -101,7 +101,7 @@ function situacao(pasta) {
 
 function textoDoAviso(n) {
   if (n.aviso === 'autonomo-indisponivel') {
-    return 'O nível autônomo ainda não está disponível (chega depois da trava de produção por arquivo): vale o equilibrado.';
+    return 'O nível autônomo não existe: vale o equilibrado.';
   }
   if (n.aviso === 'invalido') return `O rigor "${String(n.pedido).slice(0, 40)}" não é um nível conhecido: na dúvida, vale o cauteloso.`;
   return null;

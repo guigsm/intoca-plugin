@@ -11,14 +11,14 @@
 //   - a TENDÊNCIA só compara passos PRÓXIMOS (o tamanho cresce até 1,3 vez: de 8 a 32 de 2 em 2, 36 e 40), onde o código linear custa quase o mesmo (×1,1) e o exponencial custa ×4; entre 40 e 60, 1000, 40000 e 200000 vale só o limite por caso;
 //   - os casos com caractere oculto, comprimentos grandes até 200 mil, estão na escada (e não só no fuzz).
 //  (3) um fuzz de tempo com entradas longas (40 mil caracteres) e repetitivas por todos os começos que o código reconhece (opção, atribuição, URL, cabeçalho, `@`, digest, base64...).
-// Rodar sozinho: `node tests/tempo-argumentos.mjs [caminho do ambiente.mjs] [tamanho do fuzz]` (sem argumento: o código do pacote; o fuzz padrão é de 40 mil caracteres). Sai com 1 se algum caso passar do limite.
+// Rodar sozinho: `node tests/tempo-argumentos.mjs [caminho do ambiente.mjs] [tamanho do fuzz]` (sem argumento: o módulo da mascaragem BETA do pacote, `scripts/ambiente-argumentos-beta.mjs`; o fuzz padrão é de 40 mil caracteres). Sai com 1 se algum caso passar do limite.
 import { pathToFileURL } from 'node:url';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 
 export const LIMITE_MS = 1500;
-export const VERSAO_MAX = 135; // o teto do código (`VERSAO_MAX` do ambiente.mjs): o maior rótulo é o digest `sha512:` (7 + 128)
+export const VERSAO_MAX = 135; // o teto do código (`VERSAO_MAX` do ambiente-argumentos-beta.mjs): o maior rótulo é o digest `sha512:` (7 + 128)
 const ARROBA_PARECIDA = String.fromCharCode(0xff20); // `＠` (U+FF20)
 const ZW = String.fromCharCode(0x200b);
 const NUL = String.fromCharCode(0);
@@ -189,7 +189,7 @@ export const linhaLenta = (l) => `  LENTO base=${JSON.stringify(l.base)} forma=$
 
 // Linha de comando.
 if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
-  const alvo = process.argv[2] ? pathToFileURL(resolve(process.argv[2])).href : new URL('../scripts/ambiente.mjs', import.meta.url).href;
+  const alvo = process.argv[2] ? pathToFileURL(resolve(process.argv[2])).href : new URL('../scripts/ambiente-argumentos-beta.mjs', import.meta.url).href;
   const tam = Number(process.argv[3]) || 40000;
   const { argumentosDoMcp } = await import(alvo);
   let falhas = 0;

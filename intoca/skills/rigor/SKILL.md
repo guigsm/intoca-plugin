@@ -6,7 +6,7 @@ argument-hint: "[cauteloso | equilibrado]"
 
 # Rigor das permissões
 
-O rigor diz **quanto o porteiro do plugin pergunta** antes de deixar o Claude agir. O porteiro é o hook que
+O rigor diz **quanto o porteiro do plugin pergunta** antes de deixar a IA agir. O porteiro é o hook que
 dispensa a pergunta quando o pedido segue o regimento; o resto fica com as perguntas do próprio app. Fale em
 linguagem de empresa, sem presumir que a pessoa conhece permissão, hook ou arquivo de configuração. Argumento
 recebido: `$ARGUMENTS`
@@ -21,11 +21,15 @@ apoio, para quem quiser entender mais: `${CLAUDE_PLUGIN_ROOT}/docs/permissoes.md
 | Nível | Em palavras de empresa | O que o porteiro dispensa de pergunta | Modo do app que o arquivo grava |
 | --- | --- | --- | --- |
 | `cauteloso` | O porteiro pede licença antes de editar código e de rodar comandos que alteram coisas; ler e comandos só de leitura passam. | Só ler arquivos comuns e anotar no quadro da governança (`diretoria/` e `ops/`, nunca `autorizacoes/`). | Manual (`default`): o app pergunta antes de editar e de rodar o que não é só leitura; o que a pessoa já liberou nas configurações dela continua liberado. |
-| `equilibrado` (recomendado, e o padrão) | O porteiro conhece a rotina. | Ler, editar na pasta do próprio projeto, governança, comandos de rotina do Git, testes, worktree. | Aceitar edições (`acceptEdits`). |
-| autônomo | O porteiro só chamaria para o que é produção. | Ainda não existe: **chega numa versão seguinte**, depois da trava de produção por arquivo. Não ofereça como escolha. | Nenhum. |
+| `equilibrado` (recomendado, e o padrão) | O porteiro conhece a rotina. | Ler, editar na pasta do próprio projeto, governança, comandos de rotina do Git, testes, worktree. O porteiro não libera o envio ao servidor (push): quem decide é o app, conforme o modo e as regras de permissão, e ele pode perguntar. | Aceitar edições (`acceptEdits`). |
+
+Só existem esses dois níveis. Um `sede.yaml` (ou uma `INTOCA_RIGOR`) antigo com `autonomo` continua aceito e vale
+como `equilibrado`, com aviso; não é um nível a oferecer.
 
 Em todos os níveis continuam iguais: o bloqueio de arquivo de segredo e de comando que o regimento proíbe, as
-perguntas de produção e de coisa destrutiva, e o modo de planejamento sem nenhuma dispensa. O nível não "impede"
+perguntas de produção e de coisa destrutiva (o arquivo de permissões dos dois níveis pergunta também antes do `git push`
+escrito direto, no arquivo gravado a partir da 1.12.0; arquivo mais antigo não as tem até a pessoa acrescentar), e o modo
+de planejamento sem nenhuma dispensa. O nível não "impede"
 nada sozinho: quem segura é o bloqueio do hook e as regras do arquivo de permissões.
 
 ## 1. Mostrar o nível em vigor
@@ -35,16 +39,21 @@ Rode `{"acao":"estado"}` (com `"sede"` se a pasta atual não for da sede). Diga,
   comentada ou ausente vale o equilibrado);
 - se a variável `INTOCA_RIGOR` está ligada (`variavel`): ela vale **por cima** do manifesto, nos dois sentidos (pode
   afrouxar um cauteloso), só no ambiente de quem a definiu, para teste ou uso temporário;
-- um `aviso`, se houver (valor desconhecido vale o cauteloso; autônomo vale o equilibrado);
+- um `aviso`, se houver (valor desconhecido vale o cauteloso; o valor antigo `autonomo` vale o equilibrado);
 - cada pasta (`alvos`) e se ela já tem arquivo de permissões (`settings`: `existe`, `nao-existe`, `estranho`).
 
-Não pergunte de novo o que já está no manifesto. Se o argumento for o nível que já vale e todas as pastas já têm
-o arquivo, diga que está tudo em ordem e pare.
+Não pergunte de novo o que já está no manifesto. Se o comando vier sem argumento, ou com o nível que já vale, rode
+`{"acao":"aplicar","nivel":"<nível>","simular":true,"alvos":[...]}` com o nível em vigor, nas pastas que já têm o
+arquivo, antes de dizer que está tudo em ordem: o arquivo é `jaExistia` e o `mudaria` diz as regras que faltam nele (`faltamNoAsk`, `faltamNoDeny`). Arquivo
+gravado por uma versão anterior pode não ter as duas regras de perguntar do envio (`Bash(git push*)` e `PowerShell(git push*)`):
+mostre em palavras o que falta e diga que acrescentar é com a pessoa (o script nunca escreve por cima). Sem nada faltando,
+diga que está tudo em ordem e pare.
 
 ## 2. Trocar de nível
 
 Se o argumento ou a pessoa pedir um nível, explique a diferença do nível atual para o novo (a tabela acima, em
-duas frases). Pedido de "autônomo": diga que chega numa versão seguinte e ofereça o equilibrado.
+duas frases). Pedido de "autônomo": diga que esse nível não existe (sem prometer data nem versão) e ofereça o
+equilibrado.
 
 1. **Manifesto.** Com o "sim", mude só a linha `rigor:` dentro de `sede:` no `sede.yaml` (descomente a linha
    `# rigor:` se ela estiver comentada). Nenhuma outra linha muda.

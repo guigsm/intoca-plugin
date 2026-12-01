@@ -328,7 +328,7 @@ test('hook de ponta a ponta: sai com 0 e sem saída na hora, e o vigia solto sob
     const t0 = Date.now();
     const hook = spawnSync(process.execPath, [INICIO], { env, input: '{"hook_event_name":"SessionStart","source":"startup"}', encoding: 'utf8', timeout: 15000 });
     const ate = Date.now();
-    guarda.raiz(hook.pid, { saiu: true, de: t0, ate }); // `ate` tomado na saída do hook, antes de qualquer coisa // spawnSync: o hook já saiu, o PID pode ser reaproveitado
+    guarda.raiz(hook.pid, { saiu: true, de: t0, ate }); // spawnSync: o hook já saiu e o PID pode ser reaproveitado; `ate` foi tomado na saída do hook, antes de qualquer outra coisa
     assert.equal(hook.status, 0);
     assert.equal(hook.stdout, '');
     assert.equal(hook.stderr, '');

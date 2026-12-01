@@ -19,7 +19,7 @@ Ele devolve um JSON: `modo` (`ativo` ou `sob_demanda`), `perfil`, `campoNoManife
 ## Sem argumento
 
 Em até 5 linhas: (1) o consultor dá, de vez em quando, **uma dica curta** sobre o que o plugin já tem (Git, `.env`,
-Secretaria, memorando, rigor, gerente), no máximo uma por conversa e cada uma uma vez só; (2) o modo atual e como
+Secretaria, memorando, rigor, gerente), no máximo uma por conversa e cada uma uma vez só (a exceção é a dica do Conferente, que vem à parte); (2) o modo atual e como
 mudar (`ativar`, `silenciar`); (3) o **Vigia**, a parte de segurança, fica sempre ligado e avisa quando uma senha aparece
 no chat; (4) o que ele guarda: só quais dicas já deu e quando, na pasta pessoal, nunca o que a pessoa escreveu; (5) o
 que mais dá para pedir aqui (`ensinar`, `avaliar`, `repetir`, `nivel`). Texto de apoio:
@@ -30,11 +30,11 @@ que mais dá para pedir aqui (`ensinar`, `avaliar`, `repetir`, `nivel`). Texto d
 Mostre o modo atual e o que muda. **Com o "sim"**, mude só a linha `consultor:` dentro de `sede:` no `sede.yaml`
 (descomente a linha `# consultor:` se estiver comentada; se não houver, acrescente `  consultor: <modo>` logo abaixo
 de `perfil:`). `ativar` grava `ativo`; `silenciar` grava `sob_demanda`. Nenhuma outra linha muda. Diga que o Vigia
-continua ligado nos dois modos e que vale a partir do próximo prompt.
+continua ligado nos dois modos, que a dica do Conferente (uma vez por conversa, quando a pessoa cola um link e pede opinião; desliga com `INTOCA_SEM_DICA_CONFERENTE=1`) fala também em `sob_demanda` e que vale a partir do próximo prompt.
 
 ## `repetir`
 
-Explique que as dicas já dadas voltam a poder aparecer (uma por conversa). **Com o "sim"**, rode
+Explique que as dicas já dadas voltam a poder aparecer (uma por conversa; a exceção é a dica do Conferente, que não grava nada no arquivo das dicas e por isso o `repetir` não vale para ela). **Com o "sim"**, rode
 `node ${CLAUDE_PLUGIN_ROOT}/hooks/consultor.mjs repetir` e relate se o arquivo foi apagado.
 
 ## `nivel <iniciante|ocasional|desenvolvedor>`

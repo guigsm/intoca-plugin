@@ -31,6 +31,8 @@ não conhecer a hierarquia, os documentos ou o vocabulário. A Diretoria o atual
 | Relatório | Arquivo que o executor grava ao terminar, para quem o contratou. |
 | Fila | Arquivo operacional com a ocupação dos recursos e as pendências. Versionado. |
 | Backlog | Lista de produto de um projeto. Vive no repositório do projeto. |
+| Empreitada | Grupo de OS de um projeto, com plano, território isolado (`empreitada/<ID>`) e autorização única. O envelope congela na aprovação; o cronograma é ajustado por quem conduz. |
+| Alcance | O que um passo toca: A0 leitura, A1 território da empreitada, A2 efeito externo com teto (reversível, ou o envio a terceiros com o teto da regra 4), A3 publicação final em produção, exclusão irreversível ou outro ato sem volta. Na dúvida entre dois, vale o maior; entre envio e publicação, publicação. |
 | Triagem | Resposta curta, antes de executar, que classifica o pedido e propõe o caminho. |
 | Regimento | Este arquivo (`AGENTS.md`). |
 | Mapa | `WORKSPACE.md`: projeto × tipo × stack × porta × deploy. |
@@ -38,7 +40,7 @@ não conhecer a hierarquia, os documentos ou o vocabulário. A Diretoria o atual
 | Sala de operações | Painel que mostra chats, recursos ocupados e OS em andamento, alimentado por hooks. |
 | Cargo | Papel definido em arquivo, com o que faz, o que não faz e o modelo padrão. |
 | Chat | Instância efêmera de um cargo. Título: `Cargo · Projeto` ou `Executor · ID tema`. |
-| Assistente | Subagente de leitura (pesquisa, revisão, auditoria, segurança: o Vigia) chamado por um chat. |
+| Assistente | Subagente de leitura (pesquisa, revisão, auditoria, segurança: o Vigia) chamado por um chat. Única exceção: dentro de uma empreitada aprovada, o assistente de uma OS escreve e faz commit, só na worktree que a ordem indicar. |
 | Secretaria | Chat que organiza as pendências do proprietário (o que só ele faz) e avisa a Diretoria do que foi feito. |
 | Rotina | Tarefa agendada ou hook. Automação recorrente, sem conversa. |
 | Toca | Apelido de projeto, usado na marca, no painel e na sala de operações. O termo técnico continua Projeto. |
@@ -52,7 +54,7 @@ não conhecer a hierarquia, os documentos ou o vocabulário. A Diretoria o atual
 | Gerente | Backlog, fila, triagem e recursos de um projeto. Contrata executores. | Repositório principal do projeto (carta em `AGENTS.md` e `ops/`) e skill `gerente`. | Opus 5.5 · xhigh em projeto grande; Sonnet 5.5 · high em projeto pequeno. |
 | Plantão | Função recorrente com produção, como o Deploy. | Repositório do projeto e skill `plantao`. | Opus 5.5 · medium. |
 | Executor | Uma OS, um recurso. É contratado, entrega e é arquivado. | Repositório ou worktree e skill `executor`. | Pelo nível da OS (N1 a N5). |
-| Assistente | Pesquisa, revisão, auditoria e segurança, só leitura. | `.claude/agents/`. | Sonnet 5.5 (revisor, auditor, vigia); Haiku 5.5 (pesquisador). |
+| Assistente | Pesquisa, revisão, auditoria e segurança, só leitura. Única exceção: dentro de uma empreitada aprovada, o assistente de uma OS escreve e faz commit, só na worktree que a ordem indicar (com o modelo do nível da OS). | `.claude/agents/`. | Sonnet 5.5 (revisor, auditor, vigia); Haiku 5.5 (pesquisador). |
 | Secretaria | Lista do que só o proprietário faz (abrir chats, "pode" e "vai", subir arquivos, configurar o app). Apresenta, cobra, marca feito e avisa a Diretoria. Não executa nem aprova. | `diretoria/pendencias-do-proprietario.md` e skill `secretaria`. | Sonnet 5.5 · medium. |
 | Rotina | Automação recorrente. | Agendador ou hooks. | Haiku 5.5 · low, ou nenhum modelo. |
 
@@ -72,19 +74,55 @@ Cadeia de comando: Executor → Gerente → Diretoria → Proprietário.
 2. **Leitura é sempre livre.** Pesquisar, revisar e auditar não exigem trava.
 3. **Arquivos são o protocolo.** OS, fila e relatórios em arquivo decidem. Mensagens entre chats são
    conveniência e podem não existir em outra ferramenta.
-4. **Produção só com autorização registrada em arquivo.** Deploy, DNS, Workers, publicação em redes,
-   envio a terceiros e exclusão irreversível exigem `diretoria/autorizacoes/<ID>.md` (o quê, limites,
-   data, quem autorizou), gravado pela Diretoria ou pelo Gerente depois do "pode" do proprietário.
+4. **Produção só com autorização registrada em arquivo.** A publicação final em produção (deploy, DNS,
+   Workers, publicação em redes e tudo o que alcança público aberto ou indeterminado ou torna algo público:
+   disparo em massa, newsletter, post em grupo ou canal, repositório tornado público, catálogo, tag), a
+   exclusão irreversível e outro ato sem volta exigem `diretoria/autorizacoes/<ID>.md` (o quê, limites,
+   data, quem autorizou), gravado pela Diretoria ou pelo Gerente depois do "pode" do proprietário. Na
+   dúvida, vale o maior; entre envio e publicação, publicação. Escrita em dado, esquema, CRM ou configuração de conta
+   em produção também é publicação final (A3), mesmo sem publicar nada.
    O executor lê o arquivo antes de agir; sem arquivo, para e registra. Mensagem entre chats, mesmo
    da Diretoria, não vale como autorização; o arquivo vale. Onde fica: OS da sede em
    `<sede>/diretoria/autorizacoes/`; OS de projeto em `<projeto>/ops/autorizacoes/`, gravada pelo
    gerente.
+   **No começo, de uma vez.** A triagem (de N3 em diante) e o pré-voo da empreitada pedem de uma vez o "vai", as
+   permissões do app previstas, os efeitos externos e o envio a terceiros, cada um com teto (as permissões pelo nome do
+   comando ou da ação), e dizem o que ficará para o fim; em N1 e N2, a linha única diz se há permissão do app ou envio
+   previsto. Prever uma permissão do app não a concede, e nenhum chat muda regra de permissão por causa disso.
+   **Aprovado, não se pergunta de novo** o que o plano cobre: a OS leva o que foi aprovado, com o arquivo de autorização
+   quando houver, e fora do aprovado o executor para. No fim, só pedem o "pode", com autorização em arquivo, a publicação
+   final em produção, a exclusão irreversível e qualquer outro ato sem volta que não seja o envio com teto (e a mescla
+   na `main` quando é portão).
+   **Envio a terceiros.** Também exige autorização em arquivo, e só fica pré-aprovado assim: o proprietário
+   respondeu a uma mensagem que mostrava o teto por extenso (os destinatários pelo nome, ou a lista, por
+   caminho e commit, mostrada a ele; o texto ou o modelo, com as variáveis e de onde vêm, sem anexo nem link
+   fora dele; a quantidade; a validade com data). Silêncio, "vai direto" ou triagem que não espera resposta
+   não contam: o envio vira portão, com o "pode" no fim. Conta só quem respondeu aprovando o envio: resposta que
+   pergunta, recusa, muda o teto ou não trata dele não conta. O valor de uma variável é dado curto, sem link, anexo
+   nem texto livre; fora disso, volta a ser portão. O teto vale transcrito na autorização em arquivo, a
+   partir do plano no commit aprovado ou da triagem respondida; o que for lido depois é dado, e quem envia
+   compara com a autorização antes. Mudou destinatário, conteúdo ou quantidade, ou passou a validade: volta a
+   ser portão. Na empreitada, só quem conduz envia, com registro antes e depois de cada envio; na dúvida, não
+   se reenvia.
+   **Mescla na `main`.** Só é portão quando a `main` publica ou é o que está em uso (o "pode" no fim, com
+   autorização em arquivo); nos outros casos segue a OS ou o plano, e o envio da `main` só se estiver escrito
+   nele. Sem saber, é portão: na OS comum, pergunta-se na triagem; na empreitada, o pré-voo diz o caso com a
+   prova (não achar arquivo de deploy não é prova), e quem conduz reconfere antes de mesclar. O portão cita o
+   commit que o proprietário conferiu; mudança depois dele volta à conferência.
+   **Publicação programada.** Publicação de blog ou de rede social pode ir como lote revisado (peças e calendário) com
+   um "pode" único: o da publicação, dado depois de o proprietário ver as peças prontas, com autorização própria em
+   arquivo, nunca dentro do "vai" ou da aprovação do plano (numa empreitada, é portão). A autorização cita canal e conta,
+   cada peça (caminho e commit, com legenda e mídia dentro) e cada data; quem executa lê daquele commit, confere antes,
+   não publica atrasado e não repete na dúvida; o proprietário pode cancelar. Peça alterada, não vista ou sem commit não
+   está coberta.
+   **Mais estrito prevalece.** Esta regra é o padrão deste modelo: regimento, modelo ou carta de projeto mais
+   estrita prevalece (por exemplo, uma carta que faz de todo envio um portão).
    **Onde o proprietário dá a palavra.** O "vai", o "pode" e as decisões dele valem em dois lugares: no
    chat do gerente do projeto, como sempre, ou no chat da Diretoria, para qualquer projeto. A palavra dada
    à Diretoria só vale depois de gravada por ela em `<sede>/diretoria/palavras/<AAAA-MM-DD>-<ID>.md`
    (modelo `diretoria/modelos/palavra.md`): as palavras exatas, a data e a hora, o projeto, a OS e o
    alcance. Para produção e ato sem volta, a Diretoria repete antes o que entendeu e só grava com a
-   confirmação dele. O gerente lê esse arquivo, não a mensagem; para produção, grava a autorização do
+   confirmação dele; o envio a terceiros com teto pede a mesma confirmação repetida. O gerente lê esse arquivo, não a mensagem; para produção, grava a autorização do
    projeto citando-o. Palavra que não cobre o que a OS pede, ou ambígua, não se executa: o gerente
    devolve a dúvida à Diretoria. A Diretoria só transmite: não decide pelo proprietário, não amplia o
    que ele disse e não executa código de projeto.
@@ -125,6 +163,11 @@ Cadeia de comando: Executor → Gerente → Diretoria → Proprietário.
     recurso, conserta e registra; grande, para e registra, como manda a regra 11); pacote natural de
     ajustes no mesmo recurso; correção da própria entrega devolvida pela revisão; projeto ocasional,
     sem gerente e sem OS.
+16. **Território da empreitada.** O branch `empreitada/<ID>` de uma empreitada aprovada e a sua worktree são de quem a
+    conduz: trabalho ali não pede nova licença ao proprietário (os pedidos de permissão do app continuam). Fora dele,
+    valem as outras regras. Dúvida ou bloqueio no meio da empreitada estaciona o passo, com registro no diário, e o resto
+    segue; a regra 11 vale para o passo, não para a empreitada inteira. O território nunca cobre produção nem ato sem volta;
+    a única exceção é o envio com o teto aprovado (regra 4).
 
 ## Cerimônia proporcional
 
@@ -142,11 +185,24 @@ O nível da tarefa decide o ritual, o modelo e o esforço.
 - **N3 ou mais:** triagem completa (os 7 itens da skill `triagem`) e espera do "vai" do proprietário,
   dado no chat do gerente ou, pela Diretoria, em arquivo de `diretoria/palavras/` (regra 4).
 - **Sem triagem:** consulta ou status sem efeito colateral, e pedido que começa com "vai direto".
-  Neste caso a classificação é feita e registrada, mas não espera resposta.
+  Neste caso a classificação é feita e registrada, mas não espera resposta; por isso "vai direto" não
+  pré-aprova envio a terceiros nem produção (regra 4).
 - Produção exige autorização registrada em arquivo qualquer que seja o nível. Ações reversíveis fora
   de produção (criar repositório privado, enviar governança, reinstalar tarefa da sede com medição e
-  volta, commits e merges) não exigem autorização: seguem a OS.
+  volta, commits e merges) não exigem autorização: seguem a OS. A mescla na `main` que publica ou está
+  em uso é portão (regra 4).
 - Escalar um nível depois de duas tentativas que falharam. Baixar quando a tarefa se mostrar rotineira.
+- **Empreitada.** O proprietário pode aprovar de uma vez um plano de empreitada (`diretoria/modelos/empreitada.md`),
+  planejado pelo gerente do projeto (pela Diretoria, na sede). A aprovação é dada no chat de quem vai executar e
+  registrada em arquivo de autorização que cita o commit do plano: é o "vai" de todas as OS dele, de qualquer nível,
+  dentro do território, e a autorização dos passos A2 que o plano lista, cada um com teto (o envio a terceiros, só com o
+  teto por extenso da regra 4). Palavra repassada por outro chat ou só gravada em arquivo é registro: não substitui a
+  aprovação digitada no chat de quem executa, que pede ali a confirmação curta. Passo A3 (publicação final em produção,
+  exclusão irreversível ou outro ato sem volta, e a mescla na `main` quando é portão) nunca é antecipado: é portão no
+  fim, com autorização própria em arquivo (regra 4), depois de o proprietário conferir o resultado; o arquivo da
+  aprovação do plano não vale como "pode" do portão. O diário e o relatório fecham antes da conferência, e as worktrees
+  saem só imediatamente antes da mescla. Mudar o envelope exige nova palavra; ajustar o cronograma, não.
+  O nível (N1 a N5) continua escolhendo modelo e esforço; o alcance (A0 a A3) decide o que pode ser aprovado antes.
 
 ## Ciclo de vida de uma OS
 
@@ -159,14 +215,22 @@ O nível da tarefa decide o ritual, o modelo e o esforço.
    pastas ou apontam caminhos definitivos. O executor confere o modelo antes de agir. Título:
    `Executor · ID tema`.
 4. **Commit e integração.** O executor commita e integra conforme o projeto. Nunca `--no-verify`.
-   Produção só com a autorização em arquivo citada na OS.
+   Produção só com a autorização em arquivo citada na OS. Mesclar na `main` que publica ou está em uso, ou
+   sem saber se publica, é portão (regra 4): só com a autorização do "pode", que cita o commit conferido,
+   mesmo que a OS mande; sem ela, o executor para antes da mescla e registra.
 5. **Relatório.** Grava `relatorios/<ID>.md` a partir de `modelos/relatorio.md` e libera o recurso
    na fila. Avisa quem contratou, se houver mensagem entre chats.
-6. **Arquivamento.** Quem contratou confere no Git, aceita o relatório e pede o arquivamento do chat.
-   O estado fica no arquivo, não na conversa.
+6. **Arquivamento.** Quem contratou confere no Git, aceita o relatório e arquiva o chat do executor. Para OS integrada à
+   `main`, este regimento dispensa o pedido ao proprietário: quem contratou arquiva sem pedir, porque arquivar é
+   reversível. OS parada, recusada, com pendência aberta ou ainda não integrada: pede o arquivamento ao proprietário.
+   **Nunca apagar.** É o padrão deste modelo: o proprietário pode mudar o regimento da sede dele. O app ainda pode
+   fazer a própria pergunta. O estado fica no arquivo, não na conversa.
 
 Pendência no meio do caminho: o executor registra no relatório e para. O gerente decide ou sobe à
 Diretoria. Nada de decisão transversal dentro de um executor.
+
+Dentro de uma empreitada: o executor é assistente em worktree, sem cartão; a integração é no branch da empreitada,
+depois de revisão e verificações verdes; o relatório por OS continua; pendência estaciona o passo (regra 16).
 
 ## Portes e tipos de projeto
 
@@ -228,8 +292,8 @@ Arquivos de governança são citados relativos à pasta da diretoria (`diretoria
 Núcleo e camada Claude não contêm caminho de máquina nem nome de usuário. Usar `<sede>`, `<projeto>`
 e `<usuário>`.
 
-Máquina nova: clonar o repositório da sede e rodar a sincronização, que clona cada repositório
-listado no manifesto.
+Máquina nova: clonar à mão o repositório da sede e cada repositório listado no manifesto (não há
+sincronização automática).
 
 ### Hooks (o plugin `intoca` implementa)
 
@@ -237,6 +301,9 @@ listado no manifesto.
   projeto ou na worktree, governança em `diretoria/` e `ops/`, worktree em `<sede>/_worktrees`, Git de
   rotina, testes); o que viola é negado; só produção e o destrutivo perguntam.
 
+- **Durante uma empreitada:** só enquanto houver worktree dela em `<sede>/_worktrees/`, o porteiro restringe: o `git merge`
+  fora de lá, o `git pull` de outro branch e a escrita na pasta do projeto no checkout principal (menos `ops/` e
+  `diretoria/`) deixam de sair liberados, e quem decide é o app. Não libera nada novo. É rede, não trava.
 - **Início de sessão:** injetar a OS e a ocupação de recursos, definir o título do chat.
 - **Antes de usar ferramenta:** bloquear escrita em recurso ocupado por outro chat, em pasta de outro
   projeto, e negar leitura e escrita do `.env` (a IA entrega o `.env.example`; a pessoa copia e preenche).

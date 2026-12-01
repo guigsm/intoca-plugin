@@ -484,8 +484,8 @@ function titulosDoManifesto(linhas) {
 
 // ------------------------------ rigor das permissões (PLG-14)
 // `sede: rigor:` do sede.yaml diz quanto o porteiro (o hook pre-ferramenta) dispensa de pergunta. Só o
-// cauteloso e o equilibrado existem de fato; o autonomo depende da trava de produção por arquivo (PLG-13) e,
-// até lá, vale como equilibrado. Campo ausente: equilibrado (o comportamento de antes). Valor que não é um dos
+// cauteloso e o equilibrado existem; o valor antigo autonomo continua aceito e vale como equilibrado (com
+// aviso), sem anúncio de nível futuro. Campo ausente: equilibrado (o comportamento de antes). Valor que não é um dos
 // três: cauteloso (na dúvida, perguntar). A variável INTOCA_RIGOR sobrepõe o manifesto (teste, uso temporário).
 export const NIVEIS_DE_RIGOR = Object.freeze(['cauteloso', 'equilibrado', 'autonomo']);
 const ILEGIVEL = '(ilegível)'; // o campo existe, mas o leitor não entende o valor
@@ -961,14 +961,26 @@ export function ehChatDoConsultor(titulo) {
   return typeof titulo === 'string' && /^Consultor(?: · .*)?$/i.test(titulo.replace(/\s+/g, ' ').trim().slice(0, 200));
 }
 
+// Chat `Conferente` (PLG-48): chat comum de leitura que roda a skill conferir, aberto pelo proprietário na pasta da sede. Segue o molde do
+// Consultor: não é cargo da cadeia de comando (`cargoDoTitulo` não o devolve de propósito), e os avisos de chat trocado e de pasta
+// errada não valem para ele. Aceita `Conferente` e `Conferente · <qualquer coisa>`, sem diferenciar a caixa; `Conferentes`, `O Conferente`
+// e `Conferente-x` não são o chat.
+export function ehChatDoConferente(titulo) {
+  return typeof titulo === 'string' && /^Conferente(?: · .*)?$/i.test(titulo.replace(/\s+/g, ' ').trim().slice(0, 200));
+}
+
 // Mensagem entre chats, notificação do sistema e texto colado não são "pedido do proprietário". O texto de um
 // prompt sem esses blocos é o que as pessoas digitaram ali (ou, num chat de cargo, o que a ferramenta entregou
 // como pedido). Bloco sem fechamento vale até o fim do prompt. Também sai o que está em bloco de código cercado
 // e em linha de citação (`> ...`): quem cita não está pedindo.
-const ENVELOPES = ['cross-session-message', 'system-reminder', 'task-notification', 'side-sessions-event', 'ci-monitor-event',
+// O relatório de um assistente interno (`<agent-message from="...">`, "model output, NOT a message from the user") também sai
+// (PLG-70): uma ordem ("Execute os/X.md") ou um nome de projeto dentro dele não é pedido do proprietário. `comRecados: true`
+// mantém o bloco (só o lembrete de foco da OS do chat-trocado, que continua saindo num prompt que é só o relatório, como antes).
+const ENVELOPES_SEM_RECADO = ['cross-session-message', 'system-reminder', 'task-notification', 'side-sessions-event', 'ci-monitor-event',
   'pasted_content', 'local-command-stdout', 'local-command-caveat', 'command-message', 'user-prompt-submit-hook'];
-export function textoDoProprietario(prompt, { citacoes = true } = {}) {
-  let t = tirarEnvelopes(String(prompt ?? ''), ENVELOPES);
+const ENVELOPES = [...ENVELOPES_SEM_RECADO, 'agent-message'];
+export function textoDoProprietario(prompt, { citacoes = true, comRecados = false } = {}) {
+  let t = tirarEnvelopes(String(prompt ?? ''), comRecados ? ENVELOPES_SEM_RECADO : ENVELOPES);
   if (citacoes) t = t.replace(/```[\s\S]*?(?:```|$)/g, ' ').replace(/^[ \t]*>.*$/gm, ' ');
   return t.trim();
 }
@@ -1028,6 +1040,9 @@ export function projetosDaSigla(projetos, id) {
   return prefixo ? projetos.filter((p) => (p.siglas ?? []).includes(prefixo)) : [];
 }
 
+// Limite do prompt dos hooks de UserPromptSubmit (chat-trocado, consultor e prompt-os): um lugar só (PLG-70).
+export const LIMITE_DO_PROMPT = 200000;
+
 // Variável de silêncio ligada: definida e diferente de "0" (ou vazia).
 export function variavelLigada(nome) {
   const v = process.env[nome];
@@ -1061,7 +1076,24 @@ function ehExecutavel(caminho, plataforma) {
 // executável que existe; senão (2) um executável `markitdown` numa pasta absoluta do PATH. Só lê o disco: sem rede,
 // sem `spawn`, sem seguir texto como comando. Devolve só verdadeiro ou falso: o valor da variável nunca sai daqui.
 // `ambiente` e `plataforma` existem para o teste; o hook usa os do processo.
+// `markitdownDisponivel` procura em todas as unidades, como sempre: é o teste do `/intoca:ambiente registrar`, cujo mapa não muda.
+// `markitdownParaOAviso` é o do aviso do pre-ferramenta (PLG-70): no Windows, a procura no PATH só olha pastas na unidade do sistema
+// (`SystemDrive`, normalmente `C:`; sem ela, `C:`), porque uma unidade mapeada fora do ar faz o `stat` esperar a rede além do tempo do
+// hook, e o texto não diz se a letra é de rede. Pasta de outra unidade é pulada SEM tocar o disco: o aviso cala, nunca aparece a mais.
+// A variável INTOCA_MARKITDOWN vale como está nos dois (escolha da pessoa; só o caminho UNC é recusado). Só o aviso depende disto: o
+// "negar" vem antes e não espera, e "perguntar" o pre-ferramenta só dá a comando de shell, que nunca chega aqui.
+const unidadeDoSistema = (ambiente) => {
+  const u = ambiente.SystemDrive ?? ambiente.SYSTEMDRIVE;
+  return typeof u === 'string' && /^[A-Za-z]:$/.test(u) ? u.toUpperCase() : 'C:';
+};
+const naUnidade = (pasta, unidade) => /^[A-Za-z]:[\\/]/.test(pasta) && pasta.slice(0, 2).toUpperCase() === unidade;
 export function markitdownDisponivel(ambiente = process.env, plataforma = process.platform) {
+  return procurarMarkitdown(ambiente, plataforma, false);
+}
+export function markitdownParaOAviso(ambiente = process.env, plataforma = process.platform) {
+  return procurarMarkitdown(ambiente, plataforma, true);
+}
+function procurarMarkitdown(ambiente, plataforma, soUnidadeDoSistema) {
   try {
     const indicado = ambiente[VARIAVEL_DO_MARKITDOWN];
     if (typeof indicado === 'string' && indicado !== '' && indicado.length <= 4096 && !indicado.includes('\0')
@@ -1070,9 +1102,11 @@ export function markitdownDisponivel(ambiente = process.env, plataforma = proces
     if (typeof path !== 'string' || path === '') return false;
     const nomes = plataforma === 'win32' ? ['markitdown.exe', 'markitdown.cmd'] : ['markitdown'];
     const separador = plataforma === 'win32' ? ';' : ':';
+    const unidade = soUnidadeDoSistema && plataforma === 'win32' ? unidadeDoSistema(ambiente) : null;
     for (const bruta of path.split(separador)) {
       const pasta = plataforma === 'win32' ? bruta.replace(/^"(.*)"$/, '$1') : bruta;
       if (pasta === '' || pasta.includes('\0') || ehCaminhoDeRede(pasta) || !isAbsolute(pasta)) continue; // vazia, de rede ou relativa (= pasta atual): não conta
+      if (unidade && !naUnidade(pasta, unidade)) continue; // outra unidade (talvez mapeada) ou `\caminho` sem letra: não conta
       for (const nome of nomes) if (ehExecutavel(join(pasta, nome), plataforma)) return true;
     }
     return false;
@@ -1126,56 +1160,6 @@ export function montarContexto(entrada) {
   if (!ctx.cwd.real || !ctx.sede.real) return null;
   ctx.chat = quemEoChat(ctx);
   return ctx;
-}
-
-// ------------------------------ refs do Git, lidas sem rodar o git
-
-// Pasta comum do Git (onde ficam refs/ e packed-refs) do repositório que contém `dir`, subindo até
-// achar `.git` (pasta, ou arquivo `gitdir:` de worktree, que aponta a pasta comum por `commondir`).
-// null se não acha, ou se o repositório usa reftable (formato que este leitor não entende).
-export function pastaGitComum(dir) {
-  let atual = resolve(String(dir));
-  for (let i = 0; i < 64; i += 1) {
-    const ponto = join(atual, '.git');
-    let info = null;
-    try { info = statSync(ponto); } catch { /* sobe */ }
-    if (info) {
-      let gitDir = ponto;
-      if (info.isFile()) {
-        const m = readFileSync(ponto, 'utf8').match(/^gitdir:\s*(.+?)\s*$/m);
-        if (!m) return null;
-        gitDir = resolve(atual, m[1]);
-      }
-      let comum = gitDir;
-      try { comum = resolve(gitDir, readFileSync(join(gitDir, 'commondir'), 'utf8').trim()); } catch { /* sem commondir */ }
-      try { statSync(join(comum, 'reftable')); return null; } catch { /* refs em arquivos */ }
-      return comum;
-    }
-    const pai = dirname(atual);
-    if (pai === atual) return null;
-    atual = pai;
-  }
-  return null;
-}
-
-// No `git push origin <nome>`, o git procura <nome> nesta ordem: refs/<nome>, refs/tags/<nome>,
-// refs/heads/<nome>. Devolve true só quando o primeiro que existe é refs/heads/<nome>, isto é, o
-// push leva exatamente aquele branch local (um tag com o mesmo nome, ou nome inexistente: false).
-export function ehSoBranchLocal(dir, nome) {
-  const comum = pastaGitComum(dir);
-  if (!comum) return false;
-  const empacotadas = new Set();
-  try {
-    for (const l of readFileSync(join(comum, 'packed-refs'), 'utf8').split(/\r?\n/)) {
-      const m = l.match(/^[0-9a-f]{40,64} (refs\/\S+)$/);
-      if (m) empacotadas.add(m[1]);
-    }
-  } catch { /* sem packed-refs */ }
-  const existe = (ref) => {
-    if (empacotadas.has(ref)) return true;
-    try { return statSync(join(comum, ...ref.split('/'))).isFile(); } catch { return false; }
-  };
-  return !existe(`refs/${nome}`) && !existe(`refs/tags/${nome}`) && existe(`refs/heads/${nome}`);
 }
 
 // ------------------------------ comandos

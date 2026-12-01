@@ -3,17 +3,23 @@
 //
 // O Vigia é a voz de segurança: avisa quando o prompt parece trazer uma senha, um token ou uma chave. Fica sempre
 // ligado (o modo do consultor não o cala), avisa a cada prompt em que casar e nunca repete o valor.
-// O Consultor dá UMA dica curta por sessão, no nível da pessoa (`sede.perfil`), e cada dica uma vez só: guarda o
+// O Consultor dá UMA dica curta por sessão (salvo a do Conferente, `aParte`, que vem à parte), no nível da pessoa (`sede.perfil`), e cada dica uma vez só: guarda o
 // identificador da dica e a data em `<pasta do usuário>/.intoca/consultor.json` (INTOCA_HOME desloca, como o ponteiro
 // da sede). Nunca guarda o prompt, um pedaço dele ou o valor que casou. Quando não consegue gravar, não dá dica.
 // Mudo (os dois) em: sessão sem sede, sub-agente, chat de Executor ou de Plantão e prompt que é só um comando de barra.
-// Com `sede.consultor: sob_demanda` (ou campo ausente, ou ilegível) só o Vigia fala.
+// No chat Conferente o Consultor não dá dica nenhuma (nem a comum, nem a do Conferente); o Vigia continua avisando ali.
+// Com `sede.consultor: sob_demanda` (ou campo ausente, ou ilegível) só o Vigia fala, salvo a dica do Conferente (`aParte`, abaixo).
 //
 // Dica nova é só uma linha nova em DICAS (id, quem, gatilho, textos por perfil); o teste percorre a tabela.
+// Uma dica pode ser `aParte` (a do Conferente): vale pedido explícito do proprietário, não escolha de modo. Ela fala mesmo com o consultor
+// em `sob_demanda`, no máximo uma vez por SESSÃO (não uma vez na vida), tem a marca própria no estado da sessão, não gasta a dica de uma
+// por sessão das outras (nem é gasta por ela) e não grava nada em consultor.json.
 import { readFileSync, writeFileSync, renameSync, mkdirSync, unlinkSync, statSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pastaDoUsuario, cargoDoTitulo, textoDoProprietario, tirarEnvelopes, citaArquivoDeOs } from './lib.mjs';
+import {
+  pastaDoUsuario, cargoDoTitulo, textoDoProprietario, tirarEnvelopes, LIMITE_DO_PROMPT, citaArquivoDeOs, variavelLigada, ehChatDoConferente, ehChatDoConsultor,
+} from './lib.mjs';
 
 export const FRASE_FIXA = 'Nunca digite senha, token ou chave no chat. O valor vai no arquivo `.env`, que só você abre; a IA só fala do nome.';
 export const PERFIS = Object.freeze(['iniciante', 'ocasional', 'desenvolvedor']);
@@ -54,11 +60,13 @@ export function textoParaOVigia(prompt) {
 // recomeçam, e o que precisa olhar para os lados (nome de variável, URL) é feito à mão, com limite de passos.
 
 // Valor que é marcador, não segredo. Só vale o valor INTEIRO: <seu-token>, ${VAR}, %VAR%, só x, só *, ..., começo seu-/sua-/your,
-// ou uma palavra de exemplo. `$Tr0ub4dor` e `%Abc1234` não são marcador: o começo não basta.
+// ou o valor que é só a palavra de exemplo (`exemplo`, `example`, `placeholder`, `changeme`). `$Tr0ub4dor` e `%Abc1234` não são
+// marcador: o começo não basta. Valor que só CONTÉM a palavra (`MeuExemplo#2024`, `changeme123`) não é marcador e acende o aviso
+// (PLG-70; antes calava).
 function ehMarcador(valor) {
   const v = valor.toLowerCase();
   return /^<[^<>]*>$/.test(v) || /^\$\{[^{}]*\}$/.test(v) || /^%[a-z0-9_]+%$/.test(v) || /^x+$/.test(v) || /^\*+$/.test(v)
-    || /^(?:\.{3,}|…+|•+)$/.test(v) || /^(?:seu|sua|your)(?:[-_]|$)/.test(v) || /exemplo|example|placeholder|changeme/.test(v);
+    || /^(?:\.{3,}|…+|•+)$/.test(v) || /^(?:seu|sua|your)(?:[-_]|$)/.test(v) || /^(?:exemplo|example|placeholder|changeme)$/.test(v);
 }
 // Valor com cara de segredo: 6 ou mais caracteres, não é marcador e tem dígito ou símbolo. Símbolo é o que não é letra, dígito,
 // `_`, `-`, `/` ou `.`: "Laranja2024" e "Tr0ub4dor&3" sim; "obrigatória", "id_usuario", "meu-token-aqui" e "banana" não.
@@ -162,7 +170,7 @@ const TERMOS = {
   toca: { nome: 'Toca', def: 'o apelido de projeto: um site, app, documento ou operação, com pasta e gerente próprios', arg: 'toca' },
   executor: { nome: 'Executor', def: 'o profissional por tarefa: cumpre uma OS num recurso, grava o relatório e é arquivado', arg: 'cargos' },
   plantao: { nome: 'Plantão', def: 'o chat da função recorrente que publica (produção), só com autorização em arquivo', arg: 'cargos' },
-  rigor: { nome: 'rigor', def: 'quanto o plugin pergunta antes de deixar o Claude agir: cauteloso ou equilibrado', arg: 'regras' },
+  rigor: { nome: 'rigor', def: 'quanto o plugin pergunta antes de deixar a IA agir: cauteloso ou equilibrado', arg: 'regras' },
   recurso: { nome: 'recurso', def: 'o que só aceita um editor por vez, como uma sala: pasta, cópia de trabalho, produção, conta de rede', arg: 'recurso' },
   fila: { nome: 'fila', def: 'o quadro de tarefas: quem está usando cada recurso e o que está pendente', arg: 'fila' },
   relatorio: { nome: 'relatório', def: 'o arquivo que o executor grava ao terminar, para quem o contratou', arg: 'relatorio' },
@@ -196,8 +204,48 @@ const PENDENCIA_MINHA = /\b(?:o que (?:falta|ainda falta) (?:eu )?fazer|o que (?
 const RECLAMA_DE_PERMISSAO = /\b(?:toda hora (?:ele |o claude |isso )?(?:pede|pergunta)|pede (?:confirmacao|permissao|autorizacao) demais|pergunta demais|nao para de (?:perguntar|pedir)|(?:pede|pergunta) (?:toda|cada) (?:hora|vez))\b/;
 const CITA_ENV = /(?:^|[^\w.])\.env\b|\bcredencia(?:l|is)\b|\bchaves? de api\b|\bapi[\s_-]?keys?\b/;
 
+// Link do Conferente (PLG-51): endereço http(s) com ponto no host, que não seja localhost, IP nem nome local. Só a forma: olha o host,
+// não acessa nada. Uma corrida limitada por endereço e no máximo 20 endereços por prompt (linear no tamanho do prompt).
+const ENDERECO = /https?:\/\/[^\s<>"'`)\]]{1,300}/gi;
+const HOST_DE_NOME = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/; // TLD só de letras: 127.0.0.1 e [::1] não passam
+export function temEnderecoDeRede(texto) {
+  let n = 0;
+  for (const m of String(texto ?? '').matchAll(ENDERECO)) {
+    n += 1;
+    if (n > 20) return false;
+    const autoridade = m[0].replace(/^https?:\/\//i, '').split(/[/?#]/, 1)[0];
+    const host = autoridade.slice(autoridade.lastIndexOf('@') + 1).replace(/:\d{0,5}$/, '').toLowerCase();
+    if (HOST_DE_NOME.test(host) && !/(?:^|\.)(?:localhost|local)$/.test(host)) return true;
+  }
+  return false;
+}
+// Expressão de opinião (texto sem acento e em minúsculas). Lista fixa: o que a pessoa diz ao pedir a opinião sobre o link.
+export const PEDE_OPINIAO = /\b(?:o\s+que\s+(?:(?:voce|vc|voces|vcs|tu)\s+)?(?:acha|acham|achas)|vale\s+a\s+pena|e\s+verdade|e\s+verdadeir[oa]|e\s+confiavel|serve\s+(?:pra|para)|confere|confira|conferir|opiniao|presta|da\s+pra\s+confiar|e\s+golpe|e\s+fake)\b/;
+
 // Cada dica: id, quem fala, gatilho(c) → dados para o texto (ou null), textos por perfil (função dos dados).
 export const DICAS = Object.freeze([
+  {
+    // Primeira da tabela: o pedido explícito do proprietário vale mais que uma dica comum no mesmo prompt (a comum espera o próximo).
+    // O proprietário pediu (PLG-51): quando a pessoa pede opinião sobre um link, o chat sugere o chat Conferente. Só lista de permissão e
+    // forma (endereço http(s) com ponto no host + expressão de opinião da lista): sem modelo, sem rede, nunca guarda o texto.
+    id: 'conferente-sugerido',
+    aParte: true,
+    instrucao: ' (Responda ao pedido normalmente e, no fim, passe esta dica à pessoa em até três linhas. É só um conselho: não deixe de atender o pedido por causa dela.)',
+    gatilho: (c) => {
+      if (typeof c.titulo === 'string' && (ehChatDoConferente(c.titulo) || ehChatDoConsultor(c.titulo))) return null; // o chat já é um deles
+      if (variavelLigada('INTOCA_SEM_DICA_CONFERENTE')) return null;
+      return temEnderecoDeRede(c.prompt) && PEDE_OPINIAO.test(c.minusculo) ? {} : null;
+    },
+    textos: {
+      iniciante: () => 'para conferir um link existe o chat Conferente: ele só lê (não instala nada), cruza o link com os seus projetos ativos, '
+        + 'lembra das consultas já registradas e dá um veredito de uma palavra. Para abrir: chat novo, na pasta da sua sede, com o título "Conferente"; '
+        + 'cole o link, ou digite /intoca:conferente. Se preferir, eu respondo aqui mesmo.',
+      ocasional: () => 'há um chat só para conferir links, o Conferente (só lê, não instala nada; veredito em uma palavra). Ele cruza o link com os seus projetos ativos '
+        + 'e lembra das consultas já registradas. Abra um chat novo, na pasta da sua sede, com o título "Conferente" e cole o link, ou use /intoca:conferente; se preferir, respondo aqui.',
+      desenvolvedor: () => 'Conferente: chat só de leitura para conferir links (usar | estudar | ignorar | evitar), cruza com os projetos ativos e consulta os pareceres gravados '
+        + 'antes de conferir. Chat novo na pasta da sede, com o título "Conferente", ou /intoca:conferente; respondo aqui se preferir.',
+    },
+  },
   {
     id: 'site-sem-git',
     gatilho: (c) => {
@@ -270,7 +318,7 @@ export const DICAS = Object.freeze([
     id: 'rigor',
     gatilho: (c) => (RECLAMA_DE_PERMISSAO.test(c.minusculo) ? {} : null),
     textos: {
-      iniciante: () => 'dá para escolher quanto o plugin pergunta antes de deixar o Claude agir. Digite /intoca:rigor: "cauteloso" pergunta mais, '
+      iniciante: () => 'dá para escolher quanto o plugin pergunta antes de deixar a IA agir. Digite /intoca:rigor: "cauteloso" pergunta mais, '
         + '"equilibrado" deixa passar a rotina do dia a dia sem pergunta.',
       ocasional: () => 'o quanto o plugin pergunta se ajusta no /intoca:rigor (cauteloso ou equilibrado).',
       desenvolvedor: () => '/intoca:rigor ajusta o porteiro (cauteloso | equilibrado); ver docs/permissoes.md do plugin.',
@@ -278,6 +326,8 @@ export const DICAS = Object.freeze([
   },
 ]);
 const INSTRUCAO_DO_CONSULTOR = ' (Dica para repassar à pessoa em uma frase, no fim da resposta.)';
+// A dica `aParte` já foi dada nesta sessão? (o estado da sessão guarda só o id)
+const jaDadaAParte = (estado, id) => Array.isArray(estado?.consultor?.aParte) && estado.consultor.aParte.includes(id);
 
 // ------------------------------------------------------------ estado local (só ids e datas)
 
@@ -331,47 +381,74 @@ export function ehComandoDeBarra(prompt) {
   return /^\/[\w:.-]{1,100}(?:\s|$)/.test(t) || t.toLowerCase().includes('<command-name>');
 }
 
-// Devolve null ou { quem: 'Consultor' | 'Vigia', texto, id }. `entrada`: a do hook; `ctx`: o montarContexto (null sem sede);
-// `manifesto`, `perfil` e `modo` vêm de quem chama (ou do ctx); `estado`: o estado da sessão (para a cadência);
-// `marcarSessao(id)`: grava a dica dada nesta sessão; `avisouTrocado`: o chat-trocado avisou nesta sessão ou agora.
-// `texto`: o que a pessoa digitou (o textoDoProprietario do lib); ausente, é calculado aqui.
-// Vigia e Consultor no mesmo prompt: fala o Vigia (o assunto de segurança vale mais), e a dica fica para outro prompt.
-// Silêncios: os dois calam sem sede, em sub-agente e em chat de Executor ou de Plantão. Comando de barra e citação de um
-// arquivo de OS calam só o Consultor: o Vigia roda antes deles (um segredo num argumento de comando também foi para a conversa).
-export function dicasParaPrompt({
-  entrada, ctx, manifesto = ctx?.manifesto, perfil, modo, estado = null, marcarSessao = null, avisouTrocado = false, texto,
-} = {}) {
+// Os silêncios dos dois (Vigia e Consultor): sem sede, sub-agente, chat de Executor ou de Plantão, sessão contratada por OS. Devolve
+// null quando os dois calam; senão { cargo, nivel }.
+function quemPodeFalar({ entrada, ctx, manifesto, perfil, estado }) {
   if (!entrada || typeof entrada.prompt !== 'string' || !ctx || !manifesto) return null; // sem sede: mudo
   if (entrada.agent_id || entrada.agent_type) return null; // sub-agente
   const cargo = cargoDoTitulo(entrada.session_title, manifesto.titulos);
   if (cargo && (cargo.cargo === 'Executor' || cargo.cargo === 'Plantão')) return null;
   if (estado?.executor === true) return null; // contratado por OS nesta sessão (prompt-os)
-  const nivel = PERFIS.includes(perfil) ? perfil : perfilDaPessoa(manifesto);
+  return { cargo, nivel: PERFIS.includes(perfil) ? perfil : perfilDaPessoa(manifesto) };
+}
+
+// Prompt acima do limite do hook (LIMITE_DO_PROMPT do lib, 200 mil caracteres): o chat-trocado e o Consultor não o leem, e o Vigia olha
+// só o COMEÇO e o FIM (PONTA_DO_VIGIA caracteres de cada lado), cada ponta lida à parte (nada se cola entre as duas). O meio fica sem
+// aviso: limite dito. Custa o mesmo que um prompt de 200 mil caracteres (linear). Mesmos silêncios e o mesmo texto do Vigia.
+export const PONTA_DO_VIGIA = LIMITE_DO_PROMPT / 2;
+export function vigiaNasPontas({ entrada, ctx, manifesto = ctx?.manifesto, perfil, estado = null } = {}) {
+  const quem = quemPodeFalar({ entrada, ctx, manifesto, perfil, estado });
+  if (!quem) return null;
+  const p = entrada.prompt;
+  const casou = pareceSegredo(textoParaOVigia(p.slice(0, PONTA_DO_VIGIA))) || pareceSegredo(textoParaOVigia(p.slice(-PONTA_DO_VIGIA)));
+  return casou ? { quem: 'Vigia', id: 'segredo-no-prompt', texto: VIGIA[quem.nivel] + INSTRUCAO_DO_VIGIA } : null;
+}
+
+// Devolve null ou { quem: 'Consultor' | 'Vigia', texto, id }. `entrada`: a do hook; `ctx`: o montarContexto (null sem sede);
+// `manifesto`, `perfil` e `modo` vêm de quem chama (ou do ctx); `estado`: o estado da sessão (para a cadência);
+// `marcarSessao(id)`: grava a dica dada nesta sessão; `avisouTrocado`: o chat-trocado avisou nesta sessão ou agora.
+// `texto`: o que a pessoa digitou (o textoDoProprietario do lib); ausente, é calculado aqui.
+// Vigia e Consultor no mesmo prompt: fala o Vigia (o assunto de segurança vale mais), e a dica fica para outro prompt.
+// Silêncios: os dois calam sem sede, em sub-agente e em chat de Executor ou de Plantão (`quemPodeFalar`). Comando de barra e citação de um
+// arquivo de OS calam só o Consultor: o Vigia roda antes deles (um segredo num argumento de comando também foi para a conversa).
+export function dicasParaPrompt({
+  entrada, ctx, manifesto = ctx?.manifesto, perfil, modo, estado = null, marcarSessao = null, avisouTrocado = false, texto,
+} = {}) {
+  const quem = quemPodeFalar({ entrada, ctx, manifesto, perfil, estado });
+  if (!quem) return null;
+  const { cargo, nivel } = quem;
 
   const vigiaCasou = pareceSegredo(textoParaOVigia(entrada.prompt));
   if (vigiaCasou) return { quem: 'Vigia', id: 'segredo-no-prompt', texto: VIGIA[nivel] + INSTRUCAO_DO_VIGIA };
 
   if (ehComandoDeBarra(entrada.prompt) || citaArquivoDeOs(entrada.prompt)) return null; // só o Consultor cala aqui
-  if ((modo ?? modoDoConsultor(manifesto)) !== 'ativo') return null;
-  if (estado?.consultor?.dica) return null; // uma dica por sessão
+  // Chat Conferente: nenhuma dica do Consultor (o Vigia, acima, continua). Só cala; nada passa a ser liberado.
+  if (typeof entrada.session_title === 'string' && ehChatDoConferente(entrada.session_title)) return null;
+  const sobDemanda = (modo ?? modoDoConsultor(manifesto)) !== 'ativo';
   if (!marcarSessao) return null; // sem sessão válida não há cadência: não fala
   // O que a pessoa digitou (sem mensagem de outro chat, citação nem bloco de código), como o chat-trocado lê.
   const prompt = typeof texto === 'string' ? texto : textoDoProprietario(entrada.prompt);
   if (!prompt.trim()) return null;
   const projeto = ctx.chat?.tipo === 'projeto' ? ctx.chat.projeto : null;
   const c = {
-    prompt, minusculo: semAcento(prompt).toLowerCase(), projeto, cargo, vigiaCasou,
+    prompt, minusculo: semAcento(prompt).toLowerCase(), projeto, cargo, vigiaCasou, titulo: entrada.session_title,
     sede: ctx.sede?.lex ?? null, avisouTrocado: avisouTrocado || estado?.avisoTrocado?.avisou === true,
   };
   let dadas; // lido só quando um gatilho casa (leitura preguiçosa)
   for (const dica of DICAS) {
+    // As dicas comuns: só no modo ativo e uma por sessão. A dica `aParte` (a do Conferente): em qualquer modo, uma vez por sessão.
+    if (dica.aParte === true ? jaDadaAParte(estado, dica.id) : sobDemanda || estado?.consultor?.dica) continue;
     let dados = null;
     try { dados = dica.gatilho(c); } catch { dados = null; }
     if (!dados) continue;
+    if (dica.aParte === true) { // só a marca da sessão (o id): nada em consultor.json, nem o prompt nem o link
+      try { marcarSessao(dica.id, { aParte: true }); } catch { return null; }
+      return { quem: 'Consultor', id: dica.id, texto: `Consultor: ${dica.textos[nivel](dados)}${dica.instrucao ?? INSTRUCAO_DO_CONSULTOR}` };
+    }
     dadas ??= lerDadas();
     if (dadas === null) return null; // pasta do usuário inacessível: sem estado, sem dica
     if (Object.hasOwn(dadas, dica.id)) continue;
-    // Primeiro a marca da sessão (uma por sessão), depois o registro da dica (uma vez só). Qualquer das duas que falhe: não fala.
+    // Primeiro a marca da sessão, depois o registro da dica (uma vez só). Qualquer das duas que falhe: não fala.
     try { marcarSessao(dica.id); } catch { return null; }
     if (!gravarDadas({ ...dadas, [dica.id]: hoje() })) return null; // não gravou: não repete, não fala
     return { quem: 'Consultor', id: dica.id, texto: `Consultor: ${dica.textos[nivel](dados)}${INSTRUCAO_DO_CONSULTOR}` };

@@ -10,7 +10,7 @@
 // PLG-42 (correção): `diferencialDeOpcaoOculta` compara a 1.2.7 com a nova nas sequências de opção com caractere oculto (um traço, dois traços, `-e`, `-H`, `--header`, com o oculto colado, no meio ou depois do nome) e valor com cara de recurso: o que a 1.2.7 escondia a nova não pode mostrar, e o valor logo depois da opção oculta sai `<definir>`.
 // Uso como teste: `import { diferencial } from './diferencial-argumentos.mjs'`. Uso solto (mostra o resultado):
 //   node plugin/intoca/tests/diferencial-argumentos.mjs [<ambiente.mjs antigo> [<ambiente.mjs novo>]]
-// Sem argumentos: o antigo é a cópia congelada da 1.2.6 (`tests/referencia/ambiente-1.2.6.mjs`) e o novo é `scripts/ambiente.mjs`. Com `--contra=1.2.7` o antigo é o `ambiente.mjs` da 1.2.7 que se passa como primeiro caminho (um arquivo inteiro, que precisa estar dentro de `scripts/` para achar os seus módulos). Os segredos são sentinelas FICTÍCIOS.
+// Sem argumentos: o antigo é a cópia congelada da 1.2.6 (`tests/referencia/ambiente-1.2.6.mjs`) e o novo é `scripts/ambiente-argumentos-beta.mjs` (a mascaragem BETA, desligada por padrão desde a 1.4.0). Com `--contra=1.2.7` o antigo é o `ambiente.mjs` da 1.2.7 que se passa como primeiro caminho (um arquivo inteiro, que precisa estar dentro de `scripts/` para achar os seus módulos). Os segredos são sentinelas FICTÍCIOS.
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { OPCOES_COM_OCULTO, VALORES_DE_RECURSO, S1 as SENTINELA_PROP } from './propriedade-argumentos.mjs';
@@ -166,7 +166,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const caminhos = process.argv.slice(2).filter((x) => !x.startsWith('--'));
   const contra127 = flags.includes('--contra=1.2.7');
   const ate = Number((flags.find((x) => x.startsWith('--ate=')) ?? '--ate=4').slice(6));
-  const [a, b] = [caminhos[0] ?? join(aqui, 'referencia', 'ambiente-1.2.6.mjs'), caminhos[1] ?? join(aqui, '..', 'scripts', 'ambiente.mjs')];
+  const [a, b] = [caminhos[0] ?? join(aqui, 'referencia', 'ambiente-1.2.6.mjs'), caminhos[1] ?? join(aqui, '..', 'scripts', 'ambiente-argumentos-beta.mjs')];
   const antigo = (await import(pathToFileURL(a).href)).argumentosDoMcp;
   const novo = (await import(pathToFileURL(b).href)).argumentosDoMcp;
   const opcoes = contra127 ? { fichas: [...FICHAS_COMUNS, ...FICHAS_NOVAS_1_2_8], ate, ateMisto: 4, segredos: [...SEGREDOS, ...[...EXTRAS_1_2_8]], revela: new Set(), excecoes: EXCECOES_1_2_8, extras: EXTRAS_1_2_8, contra: '1.2.7' } : { ate };

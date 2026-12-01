@@ -7,7 +7,7 @@ Texto de apoio do `/intoca:comecar` e do `/intoca:consultor`. Uma tela, em lingu
 O **Consultor** é o colega que conhece o escritório inteiro. Quando percebe que você poderia usar algo que o plugin já
 tem (o Git, o arquivo `.env`, a Secretaria, o memorando, o rigor das permissões, o gerente do projeto), ele deixa **uma
 dica curta, no seu nível**: palavras do dia a dia para quem é iniciante, uma linha técnica para quem desenvolve. No
-máximo uma dica por conversa, e cada dica uma vez só. Ele também explica os termos do plugin e, a pedido do
+máximo uma dica por conversa, e cada dica uma vez só (a exceção é a dica do Conferente, que vem à parte, mais abaixo). Ele também explica os termos do plugin e, a pedido do
 proprietário, avalia se vale a pena criar um recurso novo (`/intoca:consultor avaliar <pedido>`).
 
 O **Vigia** é o segurança. Quando uma mensagem parece trazer uma senha, um token ou uma chave, ele avisa logo, a cada
@@ -27,15 +27,16 @@ simples e rodam no seu computador.
 | Quero | Faço |
 | --- | --- |
 | Dicas nos chats | `/intoca:consultor ativar` (grava `consultor: ativo` no `sede.yaml`, com o seu "sim") |
-| Dicas só quando eu chamar | `/intoca:consultor silenciar` (grava `consultor: sob_demanda`) |
+| Dicas só quando eu chamar (menos a do Conferente, abaixo) | `/intoca:consultor silenciar` (grava `consultor: sob_demanda`) |
 | Ver as dicas de novo | `/intoca:consultor repetir` (apaga o arquivo das dicas dadas, com o seu "sim") |
 | Mudar o nível das explicações | `/intoca:consultor nivel iniciante` (ou `ocasional`, `desenvolvedor`) |
 | Um chat só para perguntas | Peça à Diretoria um chat **Consultor** |
 
-Sem a linha `consultor:` no `sede.yaml`, vale `sob_demanda`: ninguém recebe dica sem ter escolhido. O Vigia fica ligado
+Sem a linha `consultor:` no `sede.yaml`, vale `sob_demanda`: nenhuma dica comum aparece sem você ter escolhido. A exceção é a dica do Conferente (uma vez por conversa, quando você cola um link e pede opinião sobre ele; desliga com `INTOCA_SEM_DICA_CONFERENTE=1`): ela fala também em `sob_demanda`, porque você a pediu de propósito, e não grava nada no arquivo das dicas. O Vigia fica ligado
 nos dois modos. Os dois ficam calados nos chats de executor e de plantão e fora de uma sede. Num comando (`/intoca:...`) e
 numa mensagem que cita uma ordem de serviço só o consultor cala: um segredo no argumento de um comando também foi para a
-conversa, e o Vigia avisa.
+conversa, e o Vigia avisa. No chat Conferente o consultor também cala (nenhuma dica, nem com `consultor: ativo`) e o
+Vigia continua avisando.
 
 Se dois chats derem dica no mesmo instante, os dois gravam o mesmo arquivo e a última gravação vale: uma dica pode voltar
 uma vez. Se o app interromper o aviso por demora (máquina muito ocupada), a dica pode ficar marcada sem ter aparecido;
@@ -54,6 +55,12 @@ O Vigia reconhece **padrões**, e só quando o valor tem número ou símbolo (co
 
 Continua passando sem aviso: senha em prosa sem palavra de segredo antes ("o código da porta é 4471"), valor curto ou só
 de letras ("minha senha é banana"), e duas chaves soltas numa frase sem `:` nem "é". Marcadores não acendem o aviso
-(`<sua-senha>`, `${VAR}`, `xxxx`, `****`, `your_password_here`), e um texto que só parece segredo pode acendê-lo por engano. Ele não é cofre nem promessa: a defesa continua sendo **nunca
+(`<sua-senha>`, `${VAR}`, `xxxx`, `****`, `your_password_here`, e o valor que é só a palavra `exemplo`, `example`, `placeholder`
+ou `changeme`); um valor que só **contém** a palavra de exemplo (`MeuExemplo#2024`) acende. Um texto que só parece segredo pode
+acendê-lo por engano.
+
+**Mensagem muito grande.** O limite é de **200 mil caracteres**. Acima dele, o Vigia olha só o **começo e o fim** da mensagem
+(100 mil caracteres de cada lado) e uma senha no meio passa sem aviso; o aviso de chat trocado e as dicas do consultor não
+leem a mensagem. Ele não é cofre nem promessa: a defesa continua sendo **nunca
 digitar o segredo no chat**. Pedido de vigilância contínua ("avise sempre que...") vira uma **Rotina** agendada, que se
 pede à Diretoria.

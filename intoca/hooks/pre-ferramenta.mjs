@@ -15,6 +15,17 @@
 //    O rigor da sede (PLG-14, `sede: rigor:` do sede.yaml ou INTOCA_RIGOR) escolhe o conjunto: no
 //    `equilibrado` (padrão) vale tudo acima; no `cauteloso` só a leitura que não é segredo e a escrita de
 //    governança (diretoria/ e ops/, nunca autorizacoes/) recebem "allow"; o resto fica com as regras do app.
+// 2b. Empreitada em curso (PLG-E1, M3): só TIRA "allow", nunca acrescenta. Há empreitada de um projeto quando
+//    `<sede>/_worktrees/` tem uma entrada cujo nome começa por `<pasta atual do projeto>-empreitada-` (a sede usa o próprio
+//    nome). Enquanto houver: `git merge` com o cwd fora de uma worktree de `<sede>/_worktrees/` fica sem decisão (cwd na
+//    pasta principal do projeto, escrito ou real; chat do projeto; chat da sede quando o projeto não tem `.git` próprio, ou
+//    quando a empreitada é da própria sede; qualquer chat com o cwd no repositório da sede quando o projeto vive nele), e o
+//    `git pull` com ref que não é a main nem o principal do projeto do chat, nos mesmos casos (revisão); e escrita na
+//    pasta atual do projeto no checkout principal (caminho escrito OU
+//    real) fica sem decisão, menos a governança (diretoria/, ops/), que segue como antes. Não lê plano nem aprovação: o
+//    nome da pasta é só um gatilho de restrição. `_worktrees` que existe mas não se lê: cada projeto com pasta atual e a
+//    sede valem como em empreitada (falha fechada); `_worktrees` que não existe: sem empreitada. Só a pasta atual: a
+//    `pasta_futura` e os `repositorios` seguem como antes.
 // 1b. Negar governança fora do lugar (PLG-02, parte C): `Write`/`Edit` em `diretoria/<...>` que não é a
 //    da sede, ou em `ops/<...>` que não é a de um projeto, volta com o caminho certo no motivo. Só
 //    nega com certeza; na dúvida (chat sem projeto, link ou junção, caminho de rede) não decide.
@@ -32,16 +43,16 @@
 //    fica mudo em caminho de segredo (a lista do `Read`), dentro de qualquer pasta `.out` e na heurística de nome: o aviso manda copiar
 //    para o temporário. Decide pelo texto do caminho, sem tocar o disco do arquivo lido (rede e unidade mapeada podem demorar).
 // Fora disso (e fora das partes acima) a chamada passa sem decisão (saída vazia). Não grava nada, não usa rede e não roda outro programa;
-// lê o sede.yaml e, só no `git push`, as refs do repositório (para saber o que o nome do branch é).
+// lê o sede.yaml e os nomes em <sede>/_worktrees (2b). Nenhum `git push` recebe "permitir" (1.8.1): fica com o app e as regras da pessoa.
 // Nunca derruba o chat: qualquer erro interno termina em exit 0 sem saída (nunca "allow" por engano).
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, lstatSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import {
-  contem, caminhoDeSegredo, caminhoProtegido, dividirComando, lerArgumentos, ehSoBranchLocal,
+  contem, caminhoDeSegredo, caminhoProtegido, dividirComando, lerArgumentos,
   ehNomeDeEnv, ehModeloDeEnv, ehEnvDeSegredo, semSufixoDeModelo,
   forma, dentroDe, donoPorPasta, donoDaWorktree, pastaDeWorktree, montarContexto, variavelLigada, mesmoCaminho,
   acharSede, nomeComparavel, nivelDeRigor, pedacosDe, juntar, marcadorDeWorktree, projetoNaWorktreeDaSede,
-  EXTENSOES_DE_DOCUMENTO, VARIAVEL_DO_MARKITDOWN, markitdownDisponivel,
+  EXTENSOES_DE_DOCUMENTO, VARIAVEL_DO_MARKITDOWN, markitdownParaOAviso,
 } from './lib.mjs';
 import { comandoMexeEmEnv } from './shell-env.mjs';
 
@@ -171,6 +182,106 @@ function temGitProprio(pasta) {
   return existsSync(join(pasta.lex, '.git')) || (pasta.real ? existsSync(join(pasta.real, '.git')) : false);
 }
 
+// ------------------------------ empreitada em curso (PLG-E1, M3): só tira "allow"
+
+const MARCA_DE_EMPREITADA = '-empreitada-';
+
+// No Windows, ponto e espaço no fim de cada pedaço do caminho não contam (`plugin.\x` grava em `plugin\x`) e o `realpath`
+// não os tira: as comparações desta parte usam o caminho sem eles.
+const semPontoNoFim = (p) => (process.platform === 'win32'
+  ? String(p).split(/[\\/]+/).map((x, i) => (i === 0 ? x : x.replace(/[. ]+$/, ''))).join(sep) : String(p));
+
+// Lê `<sede>/_worktrees/` uma vez. `ativa(nome)`: há entrada que começa por `<nome>-empreitada-` (caixa do Windows à parte).
+// Não exige plano, aprovação nem que a entrada seja worktree de verdade: ligar a restrição por engano só tira um "allow".
+// A pasta existe e não se lê (sem permissão, é arquivo, link quebrado), ou nem se sabe se existe (erro que não é "não
+// existe"): `erro`, e cada projeto com pasta atual e a sede valem como em empreitada (falha fechada). A pasta não existe:
+// nenhuma empreitada (não havia como saber de uma).
+function empreitadasEmCurso(ctx) {
+  let nomes;
+  try {
+    nomes = readdirSync(ctx.worktrees.lex).map((n) => nomeComparavel(String(n)));
+  } catch {
+    try {
+      lstatSync(ctx.worktrees.lex);
+    } catch (e) {
+      if (e && (e.code === 'ENOENT' || e.code === 'ENOTDIR')) return { erro: false, ativa: () => false };
+    }
+    return { erro: true, ativa: () => true };
+  }
+  return { erro: false, ativa: (nome) => nomes.some((n) => n.startsWith(`${nomeComparavel(nome)}${MARCA_DE_EMPREITADA}`)) };
+}
+
+// Quem tem empreitada em curso, com a pasta atual dele no checkout principal: [{ projeto | sede: true, pasta }].
+function pastasEmEmpreitada(ctx, emp) {
+  const lista = [];
+  for (const projeto of ctx.projetos) if (projeto.atual && emp.ativa(basename(projeto.atual.lex))) lista.push({ projeto, pasta: projeto.atual });
+  if (emp.ativa(basename(ctx.sede.lex))) lista.push({ sede: true, pasta: ctx.sede });
+  return lista;
+}
+
+// O alvo (uma `forma`) está na pasta principal de quem tem empreitada? Basta UMA das formas (a escrita ou a real) cair lá,
+// fora de `<sede>/_worktrees/` na mesma forma: link, junção ou nome curto para a pasta principal não escapa. Para a sede,
+// as pastas de projeto com `.git` próprio que ficam DENTRO dela (nunca a própria raiz, nem uma que a contenha) estão fora:
+// são outro repositório. A governança não passa por aqui na escrita (quem chama só usa isto depois dela).
+function naPastaPrincipalEmEmpreitada(ctx, alvo) {
+  const itens = pastasEmEmpreitada(ctx, empreitadasEmCurso(ctx));
+  for (const item of itens) {
+    for (const lado of ['lex', 'real']) {
+      if (!alvo[lado] || !item.pasta[lado]) continue;
+      const a = semPontoNoFim(alvo[lado]);
+      if (!contem(semPontoNoFim(item.pasta[lado]), a, true)) continue;
+      const wt = ctx.worktrees[lado];
+      if (wt && contem(semPontoNoFim(wt), a, true)) continue;
+      const raiz = ctx.sede[lado];
+      if (item.sede && raiz && ctx.projetos.some((p) => p.pastas.some((q) => q[lado] && contem(semPontoNoFim(raiz), semPontoNoFim(q[lado]))
+        && contem(semPontoNoFim(q[lado]), a, true) && temGitProprio(q)))) continue;
+      return true;
+    }
+  }
+  return false;
+}
+
+// O cwd está no repositório da sede (PLG-E1 M3, revisão)? Uma das formas (escrita ou real) dentro da sede, fora de
+// `<sede>/_worktrees/` e fora de pasta de projeto com `.git` próprio que fica dentro dela (na mesma forma).
+function cwdNoRepositorioDaSede(ctx) {
+  for (const lado of ['lex', 'real']) {
+    const raiz = ctx.sede[lado];
+    if (!raiz || !ctx.cwd[lado]) continue;
+    const a = semPontoNoFim(ctx.cwd[lado]);
+    if (!contem(semPontoNoFim(raiz), a, true)) continue;
+    const wt = ctx.worktrees[lado];
+    if (wt && contem(semPontoNoFim(wt), a, true)) continue;
+    if (ctx.projetos.some((p) => p.pastas.some((q) => q[lado] && contem(semPontoNoFim(raiz), semPontoNoFim(q[lado]))
+      && contem(semPontoNoFim(q[lado]), a, true) && temGitProprio(q)))) continue;
+    return true;
+  }
+  return false;
+}
+
+// `git merge` (e o `git pull` com ref de outro branch) com empreitada em curso fica sem decisão, salvo com o cwd numa
+// worktree de verdade de `<sede>/_worktrees/` (as duas formas do cwd lá dentro e `.git` na raiz dela; uma pasta comum lá
+// faz o Git subir até o repositório da sede). Fora dela: sem decisão quando o cwd (escrito ou real) cai na pasta principal
+// de quem tem empreitada; no chat do projeto da empreitada; no chat da sede quando a empreitada é da sede ou de um projeto
+// sem `.git` próprio (vive no repositório da sede); em qualquer chat com o cwd no repositório da sede, nesse mesmo caso
+// (revisão: a mescla vem de outro chat do mesmo repositório); e sempre, com `_worktrees` ilegível.
+function mergeForaDaWorktreeEmEmpreitada(ctx) {
+  const wt = pastaDeWorktree(ctx, ctx.cwd);
+  if (wt && temGitProprio(forma(join(ctx.worktrees.lex, wt.nome)))) return false;
+  const emp = empreitadasEmCurso(ctx);
+  if (emp.erro) return true;
+  if (naPastaPrincipalEmEmpreitada(ctx, ctx.cwd)) return true;
+  const itens = pastasEmEmpreitada(ctx, emp);
+  const noRepositorioDaSede = itens.some((i) => i.sede || !temGitProprio(i.pasta));
+  if (ctx.chat.tipo === 'projeto' && itens.some((i) => i.projeto === ctx.chat.projeto)) return true;
+  if (ctx.chat.tipo === 'sede' && noRepositorioDaSede) return true;
+  // Qualquer chat com o cwd no repositório da sede, quando a empreitada é de quem vive nele (a sede, ou projeto sem `.git`
+  // próprio cuja pasta fica dentro da sede).
+  return itens.some((i) => i.sede || (!temGitProprio(i.pasta) && dentroDe(ctx.sede, i.pasta, true))) && cwdNoRepositorioDaSede(ctx);
+}
+
+// `ref` é a `main` ou o branch principal do projeto do chat (o que o `merge` e o `pull` de rotina aceitam).
+const ehRefPrincipal = (ctx, ref) => ref === 'main' || (ctx.chat.tipo === 'projeto' && typeof ctx.chat.projeto.branch === 'string' && ref === ctx.chat.projeto.branch);
+
 // Contexto da autorização: sede, manifesto e quem é o chat. null = sem decisão.
 function contexto(entrada) {
   const desligado = process.env.INTOCA_SEM_AUTORIZACAO_POR_REGRA;
@@ -249,7 +360,10 @@ function decidirEscrita(ctx, caminho, soGovernanca = false) {
   if (w && !w.ambiguo && dentroDe(forma(join(w.pasta, 'ops')), alvo)) {
     return `${ALLOW}governança em ops/ do projeto ${w.projeto.nome} (regimento, regra 3: arquivos são o protocolo).`;
   }
-  if (!soGovernanca && naAreaDoChat(ctx, alvo)) return `${ALLOW}escrita na pasta do chat ${nomeDoChat(ctx)} (regimento, regra 13).`;
+  // Empreitada em curso (PLG-E1, M3): a pasta principal de quem tem empreitada fica sem decisão, qualquer que seja o chat.
+  if (!soGovernanca && naAreaDoChat(ctx, alvo) && !naPastaPrincipalEmEmpreitada(ctx, alvo)) {
+    return `${ALLOW}escrita na pasta do chat ${nomeDoChat(ctx)} (regimento, regra 13).`;
+  }
   return null;
 }
 
@@ -332,7 +446,8 @@ const GIT = {
     curtas: { a: 0, r: 0, v: 0, l: 0 },
   },
   merge: { longas: { '--no-ff': 0, '--ff-only': 0, '--no-edit': 0, '--message': 1, '--quiet': 0 }, curtas: { m: 1, q: 0 } },
-  push: { longas: { '--set-upstream': 0 }, curtas: { u: 0 } },
+  // `push` fica de fora de propósito (1.8.1): nenhum `git push` recebe "permitir", em forma nenhuma; quem decide é o app e as
+  // regras da pessoa. O negar do push (força, --no-verify) é a camada de cima (COMANDOS) e não muda.
 };
 const WORKTREE_ADD = {
   longas: {
@@ -350,18 +465,6 @@ function destinoDeWorktreeOk(ctx, caminho) {
   const alvo = alvoDe(ctx, caminho);
   return Boolean(alvo) && dentroDe(ctx.worktrees, alvo);
 }
-
-// Branch que não pode receber push por regra: o principal do projeto do chat e, sempre, main,
-// master e HEAD (em vários projetos a main publica produção). Nome que o git poderia ler como outra
-// ref (`refs/...`, `heads/...`) também fica de fora.
-function branchProtegido(ctx, ramo) {
-  const r = ramo.toLowerCase();
-  const principais = ['main', 'master', 'head'];
-  if (ctx.chat.tipo === 'projeto' && typeof ctx.chat.projeto.branch === 'string') principais.push(ctx.chat.projeto.branch.toLowerCase());
-  if (principais.includes(r)) return true;
-  return /^(refs|heads|tags|remotes)\//.test(r);
-}
-
 
 function decidirGit(ctx, args) {
   const sub = args[0];
@@ -393,21 +496,20 @@ function decidirGit(ctx, args) {
     case 'fetch': case 'pull': {
       if (posicionais.length === 0) return ROTINA_GIT;
       const [remoto, ...refs] = posicionais;
-      return nomeDeRemoto(remoto) && refs.every(nomeDeRef) ? ROTINA_GIT : null;
+      if (!nomeDeRemoto(remoto) || !refs.every(nomeDeRef)) return null;
+      // Empreitada em curso (PLG-E1 M3, revisão): `pull` com ref de outro branch é mescla disfarçada; fora de uma worktree
+      // de <sede>/_worktrees fica sem decisão. Sem ref, ou só a main e o principal do projeto do chat, segue como antes.
+      if (sub === 'pull' && refs.some((r) => !ehRefPrincipal(ctx, r)) && mergeForaDaWorktreeEmEmpreitada(ctx)) return null;
+      return ROTINA_GIT;
     }
     case 'branch':
       return posicionais.length <= 2 && posicionais.every(nomeDeRef) ? ROTINA_GIT : null;
     case 'merge': {
       if (posicionais.length !== 1 || !nomeDeRef(posicionais[0])) return null;
-      if (tem('--no-ff')) return ROTINA_GIT;
-      const principal = ctx.chat.tipo === 'projeto' ? ctx.chat.projeto.branch : null;
-      return posicionais[0] === 'main' || (typeof principal === 'string' && posicionais[0] === principal) ? ROTINA_GIT : null;
-    }
-    case 'push': {
-      if (posicionais.length !== 2 || posicionais[0] !== 'origin') return null;
-      const ramo = posicionais[1];
-      if (!nomeDeRef(ramo) || branchProtegido(ctx, ramo) || !ehSoBranchLocal(ctx.cwd.lex, ramo)) return null;
-      return `${ALLOW}push do branch ${ramo} para origin, sem força e fora do branch principal.`;
+      const deRotina = tem('--no-ff') || ehRefPrincipal(ctx, posicionais[0]);
+      if (!deRotina) return null;
+      // Empreitada em curso (PLG-E1, M3): fora de uma worktree de <sede>/_worktrees, o merge fica sem decisão.
+      return mergeForaDaWorktreeEmEmpreitada(ctx) ? null : ROTINA_GIT;
     }
     default:
       return null;
@@ -661,7 +763,7 @@ const limpo = (s) => String(s ?? '').replace(/[`\u0000-\u001f\u007f]/g, ' ').rep
 const caminhoLimpo = (s) => String(s ?? '').replace(/[`\u0000-\u001f\u007f]/g, '');
 
 // ID de OS: sigla, hífen e 1 a 4 dígitos que não continuam em outro número nem em "-<dígito>" (isso é data:
-// `CGF-2026-10-13-tema`, não OS). Na dúvida, não é ID.
+// `PA-2026-10-13-tema`, não OS). Na dúvida, não é ID.
 const ID = '([A-Za-z][A-Za-z0-9]*)-(\\d{1,4})(?![\\p{L}\\p{N}_]|-\\d)';
 
 // Aviso (nunca decisão) de `Write`/`Edit` em `<sede>/diretoria/autorizacoes/<arquivo>.md` cujo nome (ou, sem ID
@@ -722,7 +824,7 @@ function autorizacaoDeProjetoNoLugarErrado(entrada) {
 
 // Aviso (nunca decisão) de `Read` em documento (pdf, docx, pptx, xlsx, xls, msg, epub): converter com o `markitdown`
 // gasta menos token do que abrir o arquivo cru. Só avisa quando a ferramenta existe nesta máquina (lib:
-// `markitdownDisponivel`); sem ela, cala. Não troca a leitura, não pergunta, não nega e não roda a ferramenta. Sai em toda
+// `markitdownParaOAviso`: no Windows, só o PATH da unidade do sistema); sem ela, cala. Não troca a leitura, não pergunta, não nega e não roda a ferramenta. Sai em toda
 // leitura de documento (o hook não grava estado, então não há "uma vez por sessão"). O texto não repete o nome do
 // arquivo nem o valor da variável: só o nome da variável e o comando genérico. Qualquer erro vira null.
 const AVISO_DE_DOCUMENTO = 'Aviso InToca: este arquivo é um documento. Converta antes com o `markitdown` (o executável indicado em '
@@ -767,7 +869,7 @@ function avisoDeDocumento(entrada) {
     const ponto = nome.lastIndexOf('.');
     if (ponto <= 0 || !EXTENSOES_DE_DOCUMENTO.has(nome.slice(ponto + 1).toLowerCase())) return null;
     // A ferramenta primeiro: máquina sem ela não paga mais nada. Depois o caminho, só pelo texto (sem tocar o disco).
-    if (!markitdownDisponivel() || caminhoNaoSeConverte(entrada, caminho)) return null;
+    if (!markitdownParaOAviso() || caminhoNaoSeConverte(entrada, caminho)) return null;
     return AVISO_DE_DOCUMENTO;
   } catch {
     return null;

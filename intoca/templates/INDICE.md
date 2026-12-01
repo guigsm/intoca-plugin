@@ -34,6 +34,7 @@ nem pessoa do proprietário da sede de origem.
 | `diretoria/fila.md` | `diretoria/fila.md` | `diretoria/fila.md` (forma) | novo | `<nome-da-sede>`, `<AAAA-MM-DD>` |
 | `diretoria/memorando.md` | `diretoria/memorando.md` | `diretoria/memorando.md` | neutralizado | `<nome-da-sede>` |
 | `diretoria/modelos/README.md` | `diretoria/modelos/README.md` | novo | novo | ao usar o modelo |
+| `diretoria/modelos/empreitada.md` | `diretoria/modelos/empreitada.md` | `diretoria/modelos/empreitada.md` | neutralizado | ao usar o modelo |
 | `diretoria/modelos/os.md` | `diretoria/modelos/os.md` | `diretoria/modelos/os.md` | copiado | ao usar o modelo |
 | `diretoria/modelos/palavra.md` | `diretoria/modelos/palavra.md` | `diretoria/modelos/palavra.md` | copiado | ao usar o modelo |
 | `diretoria/modelos/projeto/README.md` | `diretoria/modelos/projeto/README.md` | `diretoria/modelos/projeto/README.md` | neutralizado | ao usar o modelo |

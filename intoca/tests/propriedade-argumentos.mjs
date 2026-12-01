@@ -14,7 +14,7 @@
 //     PLG-42: o argumento que contém um caractere que CARREGA DADOS sem aparecer (formato Cf, uso privado Co, sem designação Cn, seletor de variação, controle Cc, caractere de tag), sozinho ou COLADO a uma palavra (`abc` + tag, `S` + tag), sai `<definir>` por inteiro,
 //     com ou sem estado ligado (regra [E], escrita à mão); o segredo só de dígitos grandes na posição da versão e o IPv4 depois do `-` ou do `+` (`pkg@1.2.3-10.0.0.1`) também somem; as formas comuns com sufixo (`pkg@1.2.3-rc.1`) ficam.
 // Uso como teste: `import { propriedade } from './propriedade-argumentos.mjs'`. Uso solto, contra outro código (para ver a falha no código antigo):
-//   node plugin/intoca/tests/propriedade-argumentos.mjs <caminho do ambiente.mjs>
+//   node plugin/intoca/tests/propriedade-argumentos.mjs <caminho do ambiente-argumentos-beta.mjs (a mascaragem BETA; ou de um ambiente.mjs até a 1.3.1)>
 // Os valores são sentinelas FICTÍCIOS: nada aqui é segredo. O base64 é montado por partes (o exemplo clássico de Basic Auth da documentação) para não casar padrão de segredo.
 import { pathToFileURL, fileURLToPath } from 'node:url';
 

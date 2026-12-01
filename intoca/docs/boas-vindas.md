@@ -6,7 +6,9 @@ com a lista de termos, está no Memorando de Integração (`/intoca:memorando`).
 
 ## Resumo (a primeira mensagem)
 
-Pense num escritório. Você é o dono: decide o que se faz e dá o "pode" de tudo o que sai para o mundo e de ato sem volta. A
+Pense num escritório. Você é o dono: decide o que se faz e dá o "pode" de publicar, de apagar de forma irreversível e de
+qualquer outro passo que não se desfaz; um envio a pessoas certas pode ser aprovado antes, com o teto por extenso
+(seção 5). A
 **sede** é o escritório, uma pasta no seu computador. Nela trabalham cargos, que são papéis (cada um é um
 chat do Claude): a **Diretoria** cuida do escritório inteiro, um **gerente** cuida de cada projeto, e o
 **executor** é um profissional contratado para uma tarefa só. Todo trabalho passa por papel: o pedido é
@@ -25,7 +27,8 @@ os gerentes e decide conflitos entre projetos. Ela planeja e acompanha, não exe
 
 ## 2. Os cargos
 
-- **Você (proprietário):** decide, prioriza e dá o "pode" de qualquer coisa que saia para o mundo e de ato sem volta.
+- **Você (proprietário):** decide, prioriza e dá o "pode" de publicar, de apagar de forma irreversível e de outro ato sem
+  volta; o envio a terceiros com teto você aprova antes, respondendo ao teto (seção 5).
 - **Diretoria:** o escritório como um todo. Um chat.
 - **Gerente:** um por projeto. Cuida da lista de tarefas, da fila e dos recursos do projeto, e contrata
   executores. É o chat com quem você fala sobre o projeto (a sua palavra também pode ser dada à Diretoria, que a grava em arquivo e repassa ao gerente).
@@ -44,6 +47,9 @@ projetos sobe para a Diretoria.
 1. Você pede algo ao gerente do projeto (ou à Diretoria, que registra o pedido e o repassa).
 2. **Triagem:** o gerente responde, antes de agir, o que entendeu, o tamanho (de N1, mecânico, a N5, impasse),
    quem faz e o que precisa do seu "vai" (dado ao gerente ou, gravado em arquivo, à Diretoria). Pedido pequeno tem triagem de uma linha e segue.
+   A resposta pede de uma vez o que depende de você: o "vai", as permissões do app previstas, os efeitos externos e o
+   envio a terceiros, cada um com teto, e diz o que ficará para o fim; a de uma linha diz se há permissão do app ou
+   envio previsto.
 3. **Ordem de serviço:** o gerente escreve um arquivo com tudo o que o executor precisa saber e contrata um
    executor (um chat novo).
 4. **Execução:** o executor faz só o que a ordem manda, no recurso que ela indica.
@@ -63,12 +69,33 @@ projetos sobe para a Diretoria.
 
 ## 5. O que você decide e o que a IA decide sozinha
 
-Você decide: o que fazer e em que ordem, o "vai" das tarefas médias para cima (N3 em diante) e o "pode" de
-qualquer coisa que saia para o mundo (publicar, enviar a terceiros, apagar de forma irreversível) e de ato sem volta. Esse "pode"
-vira um arquivo de autorização, gravado depois da sua palavra. Você pode dar essa palavra (e o "vai") ao gerente
+Você decide: o que fazer e em que ordem, o "vai" das tarefas médias para cima (N3 em diante) e o "pode" da
+publicação final (pôr um site no ar, mexer em domínio, postar em redes e tudo o que chega a público aberto ou
+indeterminado ou torna algo público: um disparo em massa, uma newsletter, um post num grupo ou canal, um repositório
+tornado público, um catálogo, uma tag), da exclusão irreversível e de outro ato sem volta. Esse "pode" vira um arquivo
+de autorização, gravado depois da sua palavra. Entre envio e publicação, publicação.
+
+O **envio a terceiros** (um e-mail ou uma mensagem a pessoas certas) pode ser aprovado antes, só assim: o chat mostra o
+teto por extenso (os destinatários pelo nome, o texto ou o modelo, a quantidade e até quando vale, com data) e você
+responde a essa mensagem. Silêncio, "vai direto" ou uma triagem que não espera resposta não contam: o envio fica para o
+"pode" no fim. Conta só se você respondeu aprovando o envio: resposta que pergunta, recusa, muda o teto ou não trata
+dele não conta. O teto é transcrito na autorização em arquivo, e quem envia compara antes; mudou destinatário,
+conteúdo ou
+quantidade, ou passou a validade: volta a ser portão (a parada no fim em que o chat espera o seu "pode"). **Mesclar na `main`** (juntar o trabalho na versão
+principal) só é portão quando a `main` publica ou é o que está em uso; sem saber, é portão. A regra mais solta só vale
+onde o regimento da sede a diz (o regimento modelo do pacote diz): se o da sua sede não diz, o envio a terceiros e,
+numa empreitada, a mescla na `main` pedem o "pode" no fim, como antes. Regimento, modelo ou carta de projeto mais
+estrita prevalece.
+
+Aprovado, não se pergunta de novo o que o plano cobre. No fim, só pedem o "pode", com autorização em arquivo, a
+publicação final em produção, a exclusão irreversível e qualquer outro ato sem volta que não seja o envio com teto (e a
+mescla na `main` quando é portão). Prever uma permissão do app não a concede, e nenhum chat muda regra de permissão por causa disso: o app ainda pode
+perguntar.
+
+Você pode dar a sua palavra (o "pode" e o "vai") ao gerente
 do projeto ou à Diretoria, à sua escolha: a que você der à Diretoria ela grava em `diretoria/palavras/`, com as
-suas palavras exatas e a hora, e só então vale; em produção, ela repete antes o que entendeu e espera a sua
-confirmação. A IA decide sozinha o que é
+suas palavras exatas e a hora, e só então vale; em produção e no envio com teto, ela repete antes o que entendeu e
+espera a sua confirmação. A IA decide sozinha o que é
 rotina e reversível: organizar arquivos, escrever dentro da pasta do projeto, rodar testes, gravar relatórios.
 Dúvida que muda o rumo não é decidida por ninguém além de você: vira pergunta.
 
@@ -76,8 +103,7 @@ Dúvida que muda o rumo não é decidida por ninguém além de você: vira pergu
 
 Veja `git-e-github.md`. Em resumo: o GitHub é um cofre online opcional para o histórico dos arquivos. Vão as
 regras, a fila, as ordens e os relatórios; não vão segredos, nem dependências baixadas, nem arquivos pesados. O
-envio ao GitHub ainda não está ligado nesta versão do plugin: ele chega junto com uma conferência automática de
-segredos antes do primeiro envio. O Git é opcional: o InToca funciona sem ele, com algumas limitações; a comparação e o jeito de instalá-lo
+plugin ainda não faz o envio ao GitHub, nem uma conferência automática de segredos antes de um envio. O Git é opcional: o InToca funciona sem ele, com algumas limitações; a comparação e o jeito de instalá-lo
 (o Claude o instala com a sua autorização) estão em `git-e-github.md`.
 
 ## 7. Como pedir ajuda

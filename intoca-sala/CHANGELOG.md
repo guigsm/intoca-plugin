@@ -3,6 +3,13 @@
 Todas as mudanças notáveis deste pacote ficam aqui. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.4.8] - 2026-11-21
+
+### Alterado
+- Só testes; nenhum comportamento do pacote mudou. O auxiliar de processos dos testes passa a contar o prazo da limpeza depois da listagem de
+  processos (sob carga a listagem demora e o prazo acabava antes de qualquer encerramento), valida as horas da janela de cada hook e tenta a
+  limpeza de novo se ela falhar na primeira vez, e desiste depois de um número fixo de voltas de encerramento em vez de girar sem fim.
+
 ## [0.4.7] - 2026-11-21
 
 ### Alterado

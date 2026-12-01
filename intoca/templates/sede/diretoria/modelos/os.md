@@ -7,6 +7,16 @@ depois da troca.
 **Cargo:** Executor. **Quem contrata:** <Gerente · Projeto ou Diretoria>. **Nível:** <N1 a N5>.
 **Recurso ocupado:** <pasta, repositório, arquivo ou ambiente>. Não altere nada fora dele.
 **Autorização:** <nenhuma necessária | `diretoria/autorizacoes/<ID>.md` (OS da sede) ou `ops/autorizacoes/<ID>.md` (OS de projeto), leia antes do passo que a exige>.
+**Já aprovado no pedido:** <nada além do "vai" | o que a triagem respondida aprovou: o "vai", os efeitos externos e o
+envio a terceiros, cada um com teto>. Envio e produção só com o arquivo de autorização acima: sem o arquivo, o que está
+escrito na OS não os aprova. Aprovado, não se pergunta de novo o que o plano cobre: não peça outra vez o que está aqui;
+fora do aprovado, pare e registre. O aprovado não cobre pergunta nem negativa do app ou de hook;
+negativa não se contorna.
+**Permissões do app previstas:** <nenhuma | pelo nome do comando ou da ação>. São previstas, não aprovadas: prever uma
+permissão do app não a concede, e nenhum chat muda regra de permissão por causa disso.
+No fim, só pedem o "pode", com autorização em arquivo, a publicação final em produção, a exclusão irreversível e
+qualquer outro ato sem volta que não seja o envio com teto (e a mescla na `main` quando é portão). Regimento ou carta
+de projeto mais estrita prevalece.
 
 ## Contexto (leia antes, só leitura)
 
