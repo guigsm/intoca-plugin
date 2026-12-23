@@ -28,16 +28,30 @@ Checklist de fim. Nada se declara pronto antes de passar por ele.
 7. **Aviso.** Se houver mensagem entre chats, uma linha a quem contratou. O arquivo vale mais que a mensagem.
 8. **Arquivamento.** Pedir a quem contratou que confira no Git e arquive o chat. O executor não arquiva o
    próprio chat nem inicia nova tarefa por conta própria. Quem contratou: se o regimento da sede dispensa o
-   pedido para OS **integrada à `main`**, arquiva sem pedir; se não dispensa ou não diz, pede ao
-   proprietário, como sempre. OS parada, recusada, com pendência aberta ou ainda não integrada: pede, como
-   sempre. **Nunca apagar.** Isso não tira uma pergunta do próprio app, se houver. Executor que é assistente
-   numa empreitada não tem chat a arquivar.
+   pedido para OS **integrada à `main`**, arquiva sem pedir. Se o regimento da sede dispensa o pedido também para OS
+   integrada ao branch do lote ou da empreitada a que pertence, arquiva sem pedir também essa; se ele cita só a
+   `main`, só a `main`. Se não dispensa ou não diz, pede ao proprietário, como sempre. OS parada, recusada, com
+   pendência aberta ou ainda não integrada: pede, como sempre. **Nunca apagar.** Isso não tira uma pergunta do próprio
+   app, se houver. Executor que é assistente numa empreitada não tem chat a arquivar. Executor com worktree própria:
+   antes de arquivar, quem contratou lista os ignorados dela só pelo nome, sem abrir, porque o app pode remover a
+   worktree ao arquivar, pelo hook do plugin, que apaga o branch integrado e não olha os ignorados (skill `gerente`,
+   "Ao terminar"). Se o regimento da sede dispensa o pedido também para a worktree do executor, ela sai sem pedir só
+   com todas as condições da skill `gerente` ("Ao terminar": branch contido, pasta sem alteração pendente, nenhum
+   ignorado que só exista ali, listado só pelo nome, nada em desenvolvimento, `git worktree remove` sem `--force` e
+   nunca pelo app, cujo hook apaga o branch integrado); faltou uma, ou o regimento não dispensa ou não diz, pede ao
+   proprietário. `.env`, dado local ou dúvida: a worktree fica e vira pendência (nome igual em outro lugar não prova
+   que é cópia).
 
 ## Se algo falhar
 
 - Verificação reprovada: corrigir dentro do escopo ou registrar e parar.
 - Alteração que não é sua no recurso: não reverter. Listar no relatório e perguntar.
-- Dúvida que muda o rumo: pendência no relatório e parada.
+- Dúvida que muda o rumo (regra 11): só quando o regimento da sede dispensa a parada e a escolha tem volta, quem
+  executa decide, grava a decisão com o motivo em `ops/decisoes/` (`diretoria/decisoes/` na sede), cita o arquivo no
+  relatório e segue. Quando não tem volta (produção, exclusão irreversível, envio a terceiros, gasto), ou o regimento
+  não dispensa ou não diz: pendência no relatório e parada. Na dúvida se tem volta, para. Decidir não amplia o escopo
+  nem o aprovado. Dentro de uma empreitada, o passo estaciona (regra 16). O que conta como "o regimento da sede
+  dispensa" está na skill `triagem`.
 
 ## Fecho da resposta ao usuário
 

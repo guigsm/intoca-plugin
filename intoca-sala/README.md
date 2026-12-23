@@ -1,4 +1,4 @@
-# InToca Sala (pacote `intoca-sala`, versão 0.4.8)
+# InToca Sala (pacote `intoca-sala`, versão 0.4.9)
 
 O **InToca Sala** é o quadro de avisos do escritório: a faixa e o painel dentro do app (este mod) e a página das Tocas no navegador (a sala Clássica). Licença MIT; as mudanças de cada versão estão em [`CHANGELOG.md`](CHANGELOG.md). Vem do mesmo catálogo do plugin InToca Sede (`intoca`), que o instala junto no `/intoca:comecar`, com o "sim" da pessoa.
 
@@ -81,6 +81,12 @@ node sala/lancador/servico.mjs desinstalar --sim
 
 O serviço aponta para a pasta onde o pacote está agora; se uma atualização trocar essa pasta, rode `instalar` outra vez.
 
+No Windows, a sala e o que ela inicia rodam em prioridade de processo normal (sem isso, o Agendador de Tarefas os deixa abaixo
+do normal). Para quem já tinha instalado o serviço: a tarefa guarda o caminho absoluto do pacote. Se a atualização trocou a pasta
+(pelo catálogo, ela muda a cada versão), a tarefa continua apontando para a versão antiga e **só instalar o serviço de novo
+resolve**. Só quando a pasta não mudou (pacote lido direto de uma pasta sua) a prioridade chega no próximo reinício do serviço, no
+próximo logon por exemplo; uma sala que já está de pé não muda, e a tarefa agendada em si só fica normal instalando de novo.
+
 ## Na tela das Tocas (0.4.0)
 
 Detalhes em [`sala/README.md`](sala/README.md). Em resumo:
@@ -125,7 +131,8 @@ ou `claude plugin uninstall intoca-sala@intoca-sede`. Os hooks do `intoca` conti
 - **Não decide permissão.** Nenhum hook de ferramenta (`tool.call`), nenhum `allow`, nenhum `deny`, nenhuma troca
   de parâmetro. A autorização por regra e a negação de segredos ficam nos hooks do `intoca`.
 - **O mod não escreve.** Nenhum arquivo é criado ou alterado por ele; só lê `sede.yaml`, `diretoria/fila.md`,
-  `diretoria/pendencias-do-proprietario.md` e a `ops/fila.md` de cada projeto do manifesto.
+  `diretoria/pendencias-do-proprietario.md` e a `ops/fila.md` de cada projeto do manifesto (a de `pasta_atual`; só
+  quando esse arquivo não existe, a de `pasta_futura`).
 - **Rede só no loopback.** Quando a InToca Sala está no ar (porta em `~/.intoca/sala.json`), o mod lê `/api/pendencias` e `/api/tocas` em `127.0.0.1`, só GET, com tempo-limite de 1,5 s; qualquer falha é silenciosa e o painel volta a ler as filas. Nada fora do loopback e nada guardado fora da memória da sessão.
 - **Não muda o que o modelo recebe.** Os avisos rápidos são para a pessoa; os hooks do `intoca` seguem avisando o
   modelo. Para saber o título do chat e o texto do pedido (avisos rápidos e status), o mod escuta os eventos
@@ -134,7 +141,7 @@ ou `claude plugin uninstall intoca-sala@intoca-sede`. Os hooks do `intoca` conti
 
 ## Com a InToca Sala no ar
 
-Se a sala responde, as **pendências** do painel, da faixa e do `/pendencias` vêm de `/api/pendencias` (a seção "Esperando o proprietário" das filas, lida pela sala) e o painel ganha o bloco **InToca Sala** (porta e tocas no ar, de `/api/tocas`). Sem a sala, ou sem resposta válida, vale a leitura de sempre: `diretoria/pendencias-do-proprietario.md`.
+Se a sala responde, as **pendências** do painel, da faixa e do `/pendencias` vêm de `/api/pendencias` (a seção "Esperando o proprietário" das filas, lida pela sala) e o painel ganha o bloco **InToca Sala** (porta e tocas no ar, de `/api/tocas`). Sem a sala, ou sem resposta válida, vale a leitura de sempre: `diretoria/pendencias-do-proprietario.md`. Nos dois casos, não conta a linha cujo estado **começa** por um encerramento (feito, resolvido, respondido, baixado, encerrado, substituído e os demais listados em [`sala/README.md`](sala/README.md)).
 
 ## Como ele acha a sede
 

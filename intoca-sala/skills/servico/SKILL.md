@@ -45,6 +45,10 @@ tarefas, `launchd` ou `systemd`. Argumento recebido: `$ARGUMENTS`
 
 - O serviço aponta para a pasta onde o plugin está agora. Se o plugin mudar de pasta (atualização que troca o caminho),
   rode `instalar` de novo: ele substitui o anterior.
+- No Windows o serviço roda em prioridade de processo normal. Quem já tinha instalado: se a atualização trocou a pasta do plugin
+  (pelo catálogo, ela muda a cada versão), a tarefa ainda roda a versão antiga e só instalar de novo resolve. Só quando a pasta
+  não mudou a prioridade chega no próximo reinício do serviço (uma sala que já está de pé não muda), e a tarefa agendada em si só
+  fica normal instalando de novo (com o sim, como acima).
 - Para a sala nunca subir sozinha (nem pelo chat): defina `INTOCA_SALA_SEM_LANCADOR=1` ou ponha `"lancador": false` em
   `~/.intoca/sala.json`.
 - Se na tela das Tocas estiver marcada a caixa "Subir a sala animada junto com o sistema" (`animada.auto` em

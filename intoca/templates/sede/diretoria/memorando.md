@@ -1,6 +1,6 @@
 # Memorando de Integração · <nome-da-sede>
 
-Versão 6, 2026-11-27. Fonte de verdade: o regimento (`AGENTS.md` da sede). Este memorando é a leitura
+Versão 7, 2026-11-30. Fonte de verdade: o regimento (`AGENTS.md` da sede). Este memorando é a leitura
 de chegada derivada dele; quando uma regra, um cargo ou um termo muda no regimento, a Diretoria atualiza
 este arquivo na mesma rodada.
 
@@ -61,7 +61,7 @@ Executor → Gerente → Diretoria → Proprietário.
 
 | Cargo | Na empresa seria | Responde por | Modelo de IA |
 | --- | --- | --- | --- |
-| Proprietário | O dono | Decide, prioriza, dá o "pode" de produção e o "vai" das tarefas grandes. | Não se aplica. |
+| Proprietário | O dono | Decide, prioriza, dá o "pode" de produção e o "vai" das tarefas que o regimento manda esperar (Cerimônia proporcional). | Não se aplica. |
 | Diretoria | A diretoria executiva | Estrutura da sede, regimento, infraestrutura comum, portfólio. Nomeia gerentes. Planeja e acompanha; não executa. | O mais capaz. |
 | Gerente | O gerente de projeto | Backlog, fila, triagem e recursos de um projeto. Contrata executores por OS. | Intermediário ou alto. |
 | Executor | O profissional por tarefa | Uma OS, um recurso. É contratado, entrega, grava o relatório e é arquivado. | Pelo nível da tarefa. |
@@ -123,7 +123,11 @@ São dezesseis regras.
 8. Nenhuma verificação é pulada.
 9. Não mexa no que é de outro.
 10. Não amplie o escopo: ideia fora da OS vai para o relatório.
-11. Dúvida que muda o rumo para o trabalho.
+11. Dúvida que muda o rumo: vale o que o regimento da sua sede disser. Se o regimento da sua sede dispensa a parada (o
+    regimento modelo dispensa) e a escolha tem volta, quem executa decide, grava o motivo em `decisoes/` e segue, e
+    você pode mandar desfazer; decidir não amplia o escopo nem o que você aprovou. Quando não tem volta (produção,
+    exclusão irreversível, envio a terceiros, gasto), vira pendência e o trabalho para; também na dúvida se tem volta
+    e quando o regimento não dispensa ou não diz. Na empreitada, o passo estaciona.
 12. Código vive no GitHub; o backup cobre só o que o Git não guarda.
 13. Chat assume o cargo na pasta do seu recurso; arquivos da sede na sede, os do projeto no projeto.
 14. Pediu no chat errado? O chat avisa em uma linha, diz onde o assunto mora e oferece encaminhar.
@@ -141,12 +145,18 @@ São dezesseis regras.
 | --- | --- | --- | --- |
 | N1 mecânico | Mover, renomear, limpar, conferir, ajuste de texto | Uma linha de triagem e execução | O mais barato, baixo |
 | N2 rotina | Correção localizada, documento, legenda, configuração | Uma linha de triagem e execução | Intermediário, médio |
-| N3 recurso | Várias partes do código, teste novo, integração, vídeo | Triagem completa e o "vai" | Intermediário, alto |
-| N4 crítico | Arquitetura, segurança, dados, incidente em produção | Triagem completa e o "vai" | O mais capaz, alto |
+| N3 recurso | Várias partes do código, teste novo, integração, vídeo | Triagem completa gravada; o "vai" nos casos abaixo | Intermediário, alto |
+| N4 crítico | Arquitetura, segurança, dados, incidente em produção | Triagem completa gravada; o "vai" se toca produção ou dados e nos casos abaixo | O mais capaz, alto |
 | N5 impasse | O que já falhou um nível abaixo | Triagem completa e o "vai" | O mais capaz, máximo só com ok do dono |
 
-"vai" libera uma tarefa de nível 3 ou mais; "pode" libera produção e vira arquivo de autorização. Os dois
-valem ditos ao gerente ou à Diretoria; dito à Diretoria, só depois de gravado em `diretoria/palavras/`.
+Vale o que o regimento da sua sede disser. Se o regimento da sua sede dispensa a espera (o regimento modelo dispensa),
+a tarefa de N3, e a de N4 que não toca produção nem dados, segue sem o "vai" quando fica dentro do projeto (só nos
+arquivos dele, nesta máquina, sem nada que saia dela) e tem volta: a triagem é gravada em arquivo, na OS ou na fila, e o dono
+lê depois e pode mandar parar. Esperam o "vai" mesmo assim: o que pede efeito externo, envio a terceiros ou gasto
+(cada um com teto), o N4 que toca produção ou dados, o que não tem volta e o N5. Na dúvida se tem volta, espera. Se o
+regimento não dispensa a espera, ou não diz, toda tarefa de N3 em diante espera o "vai". "pode" libera produção e
+exclusão irreversível e vira arquivo de autorização. Os dois valem ditos ao gerente
+ou à Diretoria; dito à Diretoria, só depois de gravado em `diretoria/palavras/`.
 Consulta sem efeito colateral não tem triagem; "vai direto" classifica e executa sem esperar, e por isso não aprova
 envio a terceiros nem produção.
 Na empreitada é diferente: a aprovação do plano é digitada no chat de quem vai executar; o que for dito à Diretoria, ou
@@ -156,18 +166,34 @@ repassado por outro chat, fica como registro e não a substitui.
 
 1. O proprietário pede ao gerente do projeto, no chat dele, ou à Diretoria, que grava o pedido em
    arquivo e o repassa ao gerente.
-2. O gerente faz a triagem, confere a fila e, se for N3 ou mais, espera o "vai".
+2. O gerente faz a triagem, confere a fila e, se for N3 ou mais, grava a triagem; espera o "vai" nos casos da
+   Cerimônia proporcional, e em toda tarefa de N3 em diante se o regimento da sua sede não dispensa a espera.
 3. O gerente escreve a OS e registra o recurso como ocupado.
 4. O gerente abre o executor por cartão de tarefa, com o modelo do nível; o executor confere o modelo
    e trabalha numa cópia isolada.
-5. O executor entrega: commit, relatório, recurso liberado. Dúvida que muda o rumo: para e registra.
+5. O executor entrega: commit, relatório, recurso liberado. Dúvida que muda o rumo (regra 11): se o regimento da sua
+   sede dispensa a parada e a escolha tem volta, decide, grava em `decisoes/` e segue; se não tem volta (produção,
+   exclusão irreversível, envio a terceiros, gasto), para e registra, e também na dúvida se tem volta ou se o regimento
+   não dispensa.
 6. O gerente confere no Git e integra. Mesclar na `main` que publica ou está em uso, ou sem saber se publica, é
    portão: só com o seu "pode" em arquivo, que cita o commit que você conferiu; sem ele, para antes da mescla.
 7. Publicar é produção: "pode" do dono (ao gerente, ou à Diretoria, que repete o que entendeu e grava com a
    confirmação dele), autorização em arquivo, plantão executa.
-8. Com a OS integrada à `main` e o relatório aceito, quem contratou arquiva o chat do executor sem pedir ao proprietário:
-   arquivar é reversível. OS parada, recusada, com pendência ou ainda não integrada: pede o arquivamento. Nunca apagar.
-   É o padrão do regimento modelo; vale o que o regimento da sua sede disser. O estado fica nos arquivos.
+8. Arquivamento: vale o que o regimento da sua sede disser. Se o regimento da sua sede dispensa o pedido (o regimento
+   modelo dispensa), com a OS integrada à `main` e o relatório aceito, quem contratou arquiva o chat do executor sem
+   pedir ao proprietário: arquivar é reversível (o chat volta; um arquivo que o Git ignora na cópia de trabalho do
+   executor pode não voltar). Vale também para a OS integrada ao branch do lote ou da empreitada a que pertence (a linha
+   de trabalho que junta várias OS antes de irem para a `main`), se o regimento cita esse branch; se cita só a `main`,
+   só a `main`. Se o regimento não dispensa ou não diz, ou a OS está parada, recusada, com pendência ou ainda não
+   integrada: pede o arquivamento. Nunca apagar. Antes de arquivar o chat de um executor com cópia de trabalho própria
+   (worktree), listam-se, só pelo nome e sem abrir, os arquivos que o Git ignora nela (o `.env`, dados locais, saídas):
+   o app pode remover a cópia ao arquivar, e com ela esses arquivos. Se algum deles segura a cópia (abaixo), o chat não
+   é arquivado: pede-se ao proprietário. Se o regimento da sua sede dispensa o pedido também para a cópia, ela sai sem
+   pedir quando o trabalho dela já está guardado na `main` ou nesse branch, não tem nada pendente e ninguém trabalha
+   nela; se houver arquivo ignorado que só exista ali, ela fica e vira pendência, e também com o `.env`, um dado local
+   ou na dúvida, porque nome igual em outro lugar não prova que é cópia. Senão, pede. O branch fica, e
+   por isso ela sai pelo Git, não pela remoção do app, que passa pelo plugin e apaga o branch já guardado. O estado
+   fica nos arquivos.
 
 Pedido que toca outro projeto sobe à Diretoria, que registra no destino certo.
 
@@ -232,8 +258,9 @@ seu recurso; se ser contratado fora, o plugin avisa e o chat se corrige.
   cada peça (caminho e commit, com legenda e mídia dentro) e cada data; quem executa lê daquele commit, confere antes,
   não publica atrasado e não repete na dúvida, e você pode cancelar. Peça alterada, não vista ou sem commit não está
   coberta.
-- **O chat foi arquivado; perdi algo?** Não. Arquivar é reversível e tudo está nos arquivos. Excluir chat
-  é proibido.
+- **O chat foi arquivado; perdi algo?** O chat não: arquivar é reversível, e o que importa está nos arquivos do Git. Só
+  um arquivo que o Git ignora na cópia de trabalho do executor (como o `.env`) pode não voltar, se a cópia sair junto;
+  por isso ele é listado antes, e o que só existe ali segura a cópia. Excluir chat é proibido.
 - **Por que o chat pediu para trocar o modelo?** Cada nível usa um modelo de custo diferente; o chat
   confere antes de agir para não gastar o caro no trabalho do barato.
 - **O chat disse que está na pasta errada.** Ele se corrige trocando a pasta; se não conseguir, feche e

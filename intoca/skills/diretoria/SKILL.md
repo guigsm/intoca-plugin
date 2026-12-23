@@ -74,9 +74,21 @@ pedem o "pode" no fim, como antes. Regimento, modelo ou carta de projeto mais es
 - Fila coerente com o que está no Git.
 - Relatórios aceitos, conferidos no Git.
 - Chats de executores: se o regimento da sede dispensa o pedido para OS **integrada à `main`**, arquive sem pedir o chat
-  dessa OS, conferida no Git e com o relatório aceito; se não dispensa ou não diz, peça o arquivamento ao proprietário,
-  como sempre. Nos demais casos, peça como sempre. **Nunca apagar.** Isso não tira uma pergunta do próprio app, se
-  houver.
+  dessa OS, conferida no Git e com o relatório aceito. Se o regimento da sede dispensa o pedido também para OS integrada
+  ao branch do lote ou da empreitada a que pertence, arquive sem pedir também essa; se ele cita só a `main`, só a
+  `main`. Se não dispensa ou não diz, peça o arquivamento ao proprietário, como sempre. Nos demais casos, peça como
+  sempre. **Nunca apagar.** Isso não tira uma pergunta do próprio app, se houver. Executor com worktree própria: antes
+  de arquivar, liste os ignorados dela só pelo nome, sem abrir, como na skill `gerente`, porque o app pode remover a
+  worktree ao arquivar, pelo hook do plugin, que apaga o branch integrado e não olha os ignorados. Se houver ignorado
+  que segura a worktree (abaixo), não arquive o chat: peça ao proprietário.
+- Worktree do executor: se o regimento da sede dispensa o pedido também para ela, sai sem pedir só com todas as
+  condições da skill `gerente` ("Ao terminar": branch contido, pasta sem alteração pendente, nenhum ignorado que só
+  exista ali, listado só pelo nome, nada em desenvolvimento, `git worktree remove` sem `--force` e nunca pelo app, cujo
+  hook apaga o branch integrado); faltou uma, ou o regimento não dispensa ou não diz, peça ao proprietário. `.env`, dado
+  local ou dúvida: a worktree fica e vira pendência (nome igual em outro lugar não prova que é cópia).
+- O que conta como "o regimento da sede dispensa" (a espera do "vai", a parada da regra 11, o pedido de arquivamento): a
+  definição da skill `triagem`.
+- Decisões que executores da sede gravaram pela regra 11 em `diretoria/decisoes/`: lidas ao aceitar o relatório.
 - Pendências do proprietário listadas em uma frase cada.
 
 ## Quando escalar

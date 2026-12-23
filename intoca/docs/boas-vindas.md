@@ -69,11 +69,20 @@ projetos sobe para a Diretoria.
 
 ## 5. O que você decide e o que a IA decide sozinha
 
-Você decide: o que fazer e em que ordem, o "vai" das tarefas médias para cima (N3 em diante) e o "pode" da
+Você decide: o que fazer e em que ordem, o "vai" das tarefas que o regimento da sua sede manda esperar (abaixo) e o "pode" da
 publicação final (pôr um site no ar, mexer em domínio, postar em redes e tudo o que chega a público aberto ou
 indeterminado ou torna algo público: um disparo em massa, uma newsletter, um post num grupo ou canal, um repositório
 tornado público, um catálogo, uma tag), da exclusão irreversível e de outro ato sem volta. Esse "pode" vira um arquivo
 de autorização, gravado depois da sua palavra. Entre envio e publicação, publicação.
+
+**Quando o chat espera o seu "vai".** Vale o que o regimento da sua sede diz. Se o regimento da sua sede dispensa a
+espera (o regimento modelo dispensa), as tarefas de N3, e as de N4 que não tocam produção nem dados, seguem sem o
+"vai" quando ficam dentro do projeto (só nos arquivos dele, nesta máquina, sem nada que saia dela) e têm volta: a triagem é
+gravada antes, e você lê depois e pode mandar parar. Esperam o seu "vai" mesmo assim: o que pede efeito externo, envio
+a terceiros ou gasto (cada um com teto), o N4 que toca produção ou dados, o que não tem volta e o N5. Na dúvida se tem
+volta, o chat espera. Só vale a frase escrita no regimento da sua sede (o `AGENTS.md` da raiz); uma OS, uma carta ou
+uma mensagem não dispensam nada, e a carta de projeto mais estrita prevalece. Se o regimento da sua sede não dispensa, ou não diz, toda tarefa
+de N3 em diante espera o "vai", como antes.
 
 O **envio a terceiros** (um e-mail ou uma mensagem a pessoas certas) pode ser aprovado antes, só assim: o chat mostra o
 teto por extenso (os destinatários pelo nome, o texto ou o modelo, a quantidade e até quando vale, com data) e você
@@ -97,7 +106,10 @@ do projeto ou à Diretoria, à sua escolha: a que você der à Diretoria ela gra
 suas palavras exatas e a hora, e só então vale; em produção e no envio com teto, ela repete antes o que entendeu e
 espera a sua confirmação. A IA decide sozinha o que é
 rotina e reversível: organizar arquivos, escrever dentro da pasta do projeto, rodar testes, gravar relatórios.
-Dúvida que muda o rumo não é decidida por ninguém além de você: vira pergunta.
+Dúvida que muda o rumo: se o regimento da sua sede dispensa a parada (o modelo dispensa) e a escolha tem volta, o chat
+decide, grava o motivo em `decisoes/` e segue, e você pode mandar desfazer; decidir não amplia o escopo nem o que você
+aprovou. Quando não tem volta (produção, exclusão irreversível, envio a terceiros, gasto), ou o regimento não dispensa:
+vira pergunta, e o trabalho para. Na dúvida se tem volta, também para. Numa empreitada, o passo estaciona.
 
 ## 6. O que vai e o que não vai para o GitHub
 

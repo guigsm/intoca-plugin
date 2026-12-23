@@ -37,6 +37,51 @@ test('carregar o painel: Diretoria primeiro, depois os projetos; sem fila é "se
   expect(p.pendencias.abertas).toHaveLength(3)
 })
 
+test('carregar o painel: sem fila na pasta_atual vale a da pasta_futura; nunca as duas', async () => {
+  const fila = (id: string) => `| OS | Tema | Estado |\n| --- | --- | --- |\n| ${id} | x | a escrever |\n`
+  const manifesto = `versao: 1
+projetos:
+  - {nome: so-futura, pasta_atual: '/sede-teste/docs', pasta_futura: '/sede-teste/hub'}
+  - {nome: as-duas, pasta_atual: '/sede-teste/atual', pasta_futura: '/sede-teste/futura'}
+  - {nome: nenhuma, pasta_atual: '/sede-teste/v1', pasta_futura: '/sede-teste/v2'}
+  - {nome: nenhuma-gemea, pasta_atual: '/sede-teste/v4', pasta_futura: '/sede-teste/v2'}
+  - {nome: repetida, pasta_atual: '/sede-teste/v3', pasta_futura: '/sede-teste/hub'}
+`
+  const p = await painelDeMentira(
+    sedeDeMentira({
+      [`${SEDE}/sede.yaml`]: manifesto,
+      [`${SEDE}/hub/ops/fila.md`]: fila('HUB-1'),
+      [`${SEDE}/atual/ops/fila.md`]: fila('ATU-1'),
+      [`${SEDE}/futura/ops/fila.md`]: fila('FUT-1'),
+    }),
+  )
+  expect(p.filas.map(f => [f.projeto, f.lida, f.os.map(o => o.id)])).toEqual([
+    ['Diretoria', true, ['DIR-02', 'DIR-27', 'DIR-30']],
+    ['so-futura', true, ['HUB-1']],
+    ['as-duas', true, ['ATU-1']],
+    ['nenhuma', false, []],
+    ['nenhuma-gemea', false, []],
+  ])
+})
+
+test('carregar o painel: a fila da pasta_atual de um projeto é dele, em qualquer ordem do manifesto', async () => {
+  const dono = "  - {nome: dono, pasta_atual: '/sede-teste/hub'}\n"
+  const outro = "  - {nome: outro, pasta_atual: '/sede-teste/docs', pasta_futura: '/sede-teste/hub'}\n"
+  const filas = async (projetos: string) => {
+    const p = await painelDeMentira(
+      sedeDeMentira({
+        [`${SEDE}/sede.yaml`]: `versao: 1\nprojetos:\n${projetos}`,
+        [`${SEDE}/hub/ops/fila.md`]: '| OS | Tema | Estado |\n| --- | --- | --- |\n| HUB-1 | x | a escrever |\n',
+      }),
+    )
+    return Object.fromEntries(p.filas.slice(1).map(f => [f.projeto, f.os.map(o => o.id)]))
+  }
+  expect(await filas(outro + dono)).toEqual({ dono: ['HUB-1'], outro: [] })
+  expect(await filas(dono + outro)).toEqual({ dono: ['HUB-1'], outro: [] })
+  // Dono que o mod não lê (candidato) não segura a fila.
+  expect(await filas("  - {nome: dono, status: candidato, pasta_atual: '/sede-teste/hub'}\n" + outro)).toEqual({ outro: ['HUB-1'] })
+})
+
 test('carregar o painel: arquivo grande demais, pendências ausentes e manifesto ilegível', async () => {
   // A fila de um projeto com mais de 1 MB não é lida (limite de leitura do mod).
   const enorme = sedeDeMentira({ [`${SEDE}/alfa/ops/fila.md`]: ' '.repeat(1024 * 1024 + 1) })

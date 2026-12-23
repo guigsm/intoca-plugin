@@ -39,6 +39,13 @@ a palavra dele vale nos dois lugares (regra 4).
 
 - Pedido que altera arquivos: skill `triagem`. Uma linha em N1 e N2; completa a partir de N3. O "vai" de
   N3 ou mais vem do proprietário no chat do gerente ou do arquivo de `diretoria/palavras/` gravado pela Diretoria.
+  Só quando o regimento da sede dispensa a espera, e nos casos que ele dispensa, a tarefa segue sem o "vai", com a
+  triagem completa gravada na OS ou na fila antes de começar; regimento que não dispensa ou não diz: espere o "vai".
+  Esperam o "vai" mesmo assim: o que pede efeito externo, envio a terceiros ou gasto (cada um com teto), o N4 que toca
+  produção ou dados, o que não tem volta e o N5 (seção Quando esperar o "vai", da `triagem`, que define o que conta
+  como "o regimento da sede dispensa": só a frase expressa no `AGENTS.md` da raiz da sede).
+- Decisão que o executor gravou pela regra 11 (em `ops/decisoes/`, ou `diretoria/decisoes/` na sede): leia ao aceitar
+  o relatório; se não concordar, mande desfazer.
 - Envio a terceiros, publicação e mescla na `main`: seção "Envio, publicação e `main`" (regra 4), também na OS comum.
 - Execução: skill `os-nova` e registro do recurso como ocupado na fila.
 - Contexto cabe numa OS. Se a tarefa exige decisão transversal, divide ou sobe à Diretoria.
@@ -96,11 +103,13 @@ empreitada em curso, só tira liberações: `git merge` fora de `_worktrees/` e 
 principal (menos `ops/`) ficam sem decisão (decide o app); `git pull` de outro branch também (o simples e o da `main`, não).
 É rede, não trava: não vê `git -C`, comando composto nem outro programa que escreva. **Ao fim, remova a worktree da
 empreitada**, senão as restrições continuam (o `git worktree remove` as desliga): imediatamente antes da mescla, sem commit
-novo no branch, vistos os ignorados; havendo arquivo ignorado que não se recria (como `.env`), não remova: estacione e
-mostre os nomes; falhou, estacione. No resto é regra de texto: **o plugin não reconhece o território
-para liberar nada**, os pedidos do app continuam, o hook não vence as regras `ask` do usuário (como as de `git push`) e
-**ainda não há** skill de planejamento, rotina de retomada nem proteção da `main`. Um chat não acorda sozinho; não prometa
-rodar sem perguntas (só junta aprovações e poupa cartões).
+novo no branch, listados os ignorados só pelo nome, sem abrir
+(`git -C <pasta> ls-files --others --ignored --exclude-standard`); havendo arquivo ignorado que só exista ali, não remova:
+estacione e mostre os nomes. Nome igual em outro lugar não prova que é cópia (um `.env` pode ter outros valores): havendo
+`.env`, dado local ou dúvida, também não remova: estacione. Falhou, estacione. No resto é regra de texto: **o
+plugin não reconhece o território para liberar nada**, os pedidos do app continuam, o hook não vence as regras `ask` do
+usuário (como as de `git push`) e **ainda não há** skill de planejamento, rotina de retomada nem proteção da `main`. Um
+chat não acorda sozinho; não prometa rodar sem perguntas (só junta aprovações e poupa cartões).
 
 ## Envio, publicação e `main` (regra 4)
 
@@ -149,9 +158,24 @@ rodar sem perguntas (só junta aprovações e poupa cartões).
 - Fila atualizada: recurso liberado, OS concluída, pendências com dono.
 - Backlog do projeto reflete o que mudou.
 - Chats de executores: se o regimento da sede dispensa o pedido para OS **integrada à `main`**, arquive sem pedir o chat
-  dessa OS, conferida no Git e com o relatório aceito; se não dispensa ou não diz, peça o arquivamento ao proprietário,
-  como sempre. Nos demais casos, peça como sempre. **Nunca apagar.** Isso não tira uma pergunta do próprio app, se
-  houver.
+  dessa OS, conferida no Git e com o relatório aceito. Se o regimento da sede dispensa o pedido também para OS integrada
+  ao branch do lote ou da empreitada a que pertence (a linha de trabalho que junta várias OS antes da `main`), arquive
+  sem pedir também essa; se ele cita só a `main`, só a `main`. Se não dispensa ou não diz, peça o arquivamento ao
+  proprietário, como sempre. Nos demais casos, peça como sempre. **Nunca apagar.** Isso não tira uma pergunta do
+  próprio app, se houver. Executor com worktree própria: antes de arquivar, liste os ignorados dela (regra abaixo),
+  porque o app pode remover a worktree ao arquivar, pelo hook do plugin, que não olha os ignorados e apaga o branch
+  integrado; se houver algum que fica (abaixo), peça ao proprietário.
+- Worktree do executor: se o regimento da sede dispensa o pedido também para ela, remova-a sem pedir só quando o branch
+  dela está contido na `main` (ou no branch do lote ou da empreitada a que pertence, se o regimento cita esse branch), a
+  pasta não tem alteração pendente e a remoção não afeta o que está em desenvolvimento. Arquivo ignorado pelo Git também
+  conta (`.env`, dados locais, saídas): a remoção o apaga sem avisar. Liste antes os ignorados só pelo nome, sem abrir,
+  com `git -C <pasta> ls-files --others --ignored --exclude-standard` (o `git status --ignored` mostra uma pasta ignorada
+  só pelo nome dela, sem o que tem dentro). Se houver algum que só exista ali, a worktree fica e vira pendência. Nome
+  igual em outro lugar não prova que é cópia (um `.env` pode ter outros valores): `.env`, dado local ou dúvida, a
+  worktree fica e vira pendência; só sai com ignorado que é saída que se recria (build, cache, log). Remova com `git -C <repositório> worktree remove <pasta>`, sem `--force`. **O branch nunca é
+  apagado junto** pela sua mão; por isso não remova pelo app nem pelo `ExitWorktree`: passam pelo hook do plugin, que
+  apaga o branch integrado. Faltou uma condição, ou o regimento não dispensa ou não diz: peça ao proprietário, como
+  sempre.
 
 ## Quando escalar
 

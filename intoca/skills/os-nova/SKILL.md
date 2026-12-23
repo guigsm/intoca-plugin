@@ -1,6 +1,6 @@
 ---
 name: os-nova
-description: Acione depois de uma triagem aprovada, quando o pedido vai para um chat executor. Gera os/<ID>-<tema>.md a partir de modelos/os.md, autossuficiente, e registra o recurso como ocupado na fila.
+description: Acione depois de uma triagem aprovada (ou gravada, onde o regimento da sede dispensa a espera do "vai"), quando o pedido vai para um chat executor. Gera os/<ID>-<tema>.md a partir de modelos/os.md, autossuficiente, e registra o recurso como ocupado na fila.
 ---
 
 # Nova ordem de serviço
@@ -11,6 +11,11 @@ Gera o arquivo que contrata um executor. A OS precisa ser lida sozinha, em um ch
 
 - Triagem aprovada com "vai" (ou "vai direto"), dado no chat do gerente ou, pela Diretoria, gravado em
   `diretoria/palavras/`. Neste caso, a OS cita o arquivo da palavra no cabeçalho.
+- Só quando o regimento da sede dispensa a espera, e nos casos que ele dispensa, a OS sai sem o "vai": a triagem
+  completa já está gravada na fila (ou vai no cabeçalho da OS), e o cabeçalho diz isso, com o ponto do regimento que
+  dispensa a espera. Regimento que não dispensa ou não diz: sem "vai", não há OS. O que pede efeito externo, envio a
+  terceiros ou gasto (cada um com teto), o N4 que toca produção ou dados, o que não tem volta e o N5 esperam o "vai"
+  mesmo assim. O que conta como "o regimento da sede dispensa" está na skill `triagem`.
 - Recurso confirmado livre na fila, ou o executor entra atrás de quem o tem.
 - Um recurso por OS. Se forem dois, são duas OS.
 
@@ -38,8 +43,9 @@ Gera o arquivo que contrata um executor. A OS precisa ser lida sozinha, em um ch
 - Não incluir segredo. Indicar onde ele está, não o valor.
 - **Já aprovado no pedido.** A OS diz o que a triagem respondida aprovou (o "vai", os efeitos externos e o envio a
   terceiros, cada um com teto), com o arquivo de autorização quando houver, para o executor não perguntar de novo:
-  aprovado, não se pergunta de novo o que o plano cobre, e fora do aprovado, o executor para. Envio e produção só com o
-  arquivo de autorização: sem o arquivo, o que está escrito na OS não os aprova. As permissões do app previstas vão à
+  aprovado, não se pergunta de novo o que o plano cobre, e fora do aprovado, o executor para. Onde o regimento da sede
+  dispensa a espera e a OS sai sem o "vai", o campo diz: nada além do trabalho com volta no território do projeto.
+  Envio e produção só com o arquivo de autorização: sem o arquivo, o que está escrito na OS não os aprova. As permissões do app previstas vão à
   parte, pelo nome do comando ou da ação, e são previstas, não aprovadas: prever uma permissão do app não a concede, e
   nenhum chat muda regra de permissão por causa disso. O aprovado não cobre pergunta nem negativa do app ou de hook;
   negativa não se contorna. No fim, só pedem o "pode", com autorização em arquivo, a publicação final em produção, a

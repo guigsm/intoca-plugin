@@ -25,6 +25,8 @@ const aspas = (s) => `"${String(s).replace(/"/g, '')}"`;
 
 // ---------- o plano de cada plataforma (dado puro: arquivos a criar e comandos a rodar) ----------
 
+// `<Priority>5</Priority>`: sem ele o Agendador usa 7, que é prioridade de processo abaixo da normal (4 a 6 dão a normal), e a
+// sala e tudo o que ela inicia herdam. https://learn.microsoft.com/en-us/windows/win32/taskschd/tasksettings-priority
 export function planoWindows({ node, inicio = INICIO, usuario = `${process.env.USERDOMAIN ?? ''}\\${process.env.USERNAME ?? ''}`, tmp }) {
   const tarefa = `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
@@ -37,6 +39,7 @@ export function planoWindows({ node, inicio = INICIO, usuario = `${process.env.U
     <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
     <StartWhenAvailable>false</StartWhenAvailable>
     <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>5</Priority>
     <RestartOnFailure><Interval>PT1M</Interval><Count>3</Count></RestartOnFailure>
     <Hidden>true</Hidden>
   </Settings>

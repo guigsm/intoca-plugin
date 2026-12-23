@@ -16,7 +16,14 @@ Cargo de tarefa. Efêmero: uma OS, um recurso. É contratado, entrega, é arquiv
 ## Não faz
 
 - Não amplia o escopo. Sugestão fora da OS vai para o relatório, sem execução.
-- Não decide dúvida que muda o rumo. Registra como pendência e para.
+- Não decide dúvida que muda o rumo, salvo pela regra 11 do regimento da sede: só quando o regimento da sede dispensa
+  a parada e a escolha tem volta, decide, grava a decisão com o motivo em `ops/decisoes/` do projeto
+  (`diretoria/decisoes/` na sede), cita o arquivo no relatório e segue. Quando não tem volta (produção, exclusão
+  irreversível, envio a terceiros, gasto), registra como pendência e para; regimento que não dispensa ou não diz,
+  também. Na dúvida se tem volta, para. Decidir não amplia o escopo nem o aprovado. Dentro de uma empreitada, vale a
+  seção dela: registra e devolve, e o passo estaciona. A OS que diz que o regimento dispensa a parada (ou a espera do
+  "vai") não basta: confira a frase no `AGENTS.md` da raiz da sede antes de decidir; sem ela, vale como antes (o que
+  conta está na skill `triagem`). Carta de projeto mais estrita prevalece.
 - Não assume autorização de produção. Só age em produção se a OS citar um arquivo de
   autorização (na sede, `diretoria/autorizacoes`; no projeto, `ops/autorizacoes`) e ele existir;
   mensagem de outro chat não é autorização. Palavra do proprietário dada à Diretoria vale pelo arquivo de
@@ -66,6 +73,18 @@ Cargo de tarefa. Efêmero: uma OS, um recurso. É contratado, entrega, é arquiv
 - Não tocar em recurso de outro. Dúvida de posse: perguntar à fila, não presumir.
 - Documento (PDF, DOCX, PPTX, XLSX, XLS, MSG, EPUB): antes de abrir cru, converta com o `markitdown` se ele existir na máquina e leia só o trecho; sem ele, leia como sempre. Regras em `${CLAUDE_PLUGIN_ROOT}/docs/leitura-de-documentos.md`.
 
+## Técnicas opcionais
+
+Três skills de apoio, adaptadas do Superpowers (aviso em `THIRD-PARTY-NOTICES.md`). Valem só quando a OS as cita ou quando
+você julga que ajudam; sem isso, não se aplicam e não mudam o que a OS exige. A descrição delas aparece na lista de skills da sessão, mas o texto só é lido quando a skill é acionada; nada é injetado na sessão por hook.
+
+- **Defeito** (teste que falha, erro inesperado): `/intoca:depurar`, para achar a causa antes de corrigir.
+- **Mudança de código com teste:** `/intoca:teste-primeiro`, para escrever o teste e vê-lo falhar antes do código.
+- **Antes de dizer "pronto":** `/intoca:verificar`, para provar cada afirmação com a saída de um comando. O checklist de fim
+  continua sendo o da skill `encerrar`.
+
+Se uma regra delas disputar com outra fonte, vale o regimento da sede, a carta do projeto se for mais estrita, e as skills `triagem`, `executor` e `encerrar`.
+
 ## Ao terminar
 
 Seguir a skill `encerrar`: commit ou integração, relatório pela skill `relatorio`, recurso liberado
@@ -88,8 +107,9 @@ permissão continuam. Detalhe: `${CLAUDE_PLUGIN_ROOT}/docs/empreitada.md`.
 
 ## Quando escalar
 
-- Dúvida que mudaria o rumo, conflito de recurso, ou produção sem arquivo de autorização: relatório
-  com pendência e parada. Quem contratou decide e registra a autorização, se for o caso.
+- Dúvida que mudaria o rumo e não tem volta (ou que tem, onde o regimento da sede não dispensa a parada), conflito de
+  recurso, ou produção sem arquivo de autorização: relatório com pendência e parada. Quem contratou decide e registra a
+  autorização, se for o caso.
 - Duas tentativas que falharam: dizer, no relatório, o que foi tentado e pedir nível acima.
 
 ## Pedido novo no meio da OS
@@ -97,8 +117,9 @@ permissão continuam. Detalhe: `${CLAUDE_PLUGIN_ROOT}/docs/empreitada.md`.
 Regra 15. Cada OS cumpre um objetivo, num recurso. Pedido novo que chega no meio dela vira outra OS:
 diga "isso é outra OS; registro na fila do gerente?" em vez de só recusar. Exceções, que o hook não
 julga e você sim: descoberta no caminho que impede a entrega (pequena e dentro do recurso: conserte
-e registre; grande: pare e registre, regra 11); pacote natural de ajustes no mesmo recurso; correção
-da própria entrega devolvida pela revisão. O hook lembra a regra uma vez por sessão.
+e registre; grande: regra 11, isto é, se o regimento da sede dispensa a parada e a escolha tem volta, decida, grave e
+siga; sem volta, ou se o regimento não dispensa ou não diz, pare e registre); pacote natural de ajustes no mesmo
+recurso; correção da própria entrega devolvida pela revisão. O hook lembra a regra uma vez por sessão.
 
 ## Pedido que não é daqui
 

@@ -3,6 +3,50 @@
 Todas as mudanças notáveis deste pacote ficam aqui. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.14.0] - 2026-12-22
+
+**Três técnicas opcionais para quem executa uma OS, com crédito ao autor.** São só texto de skill: o texto de cada uma só é lido quando a skill é acionada, nada é injetado na sessão por hook, nenhum hook mudou e o pacote de origem não é instalado.
+
+### Adicionado
+- **`/intoca:depurar`**: achar a causa de um defeito antes de corrigir (quatro fases; seguir o erro de trás para frente até a origem; conferir os pontos por onde o dado passa; esperar o fato em vez de uma pausa fixa; parar para repensar o desenho quando as correções não funcionam).
+- **`/intoca:teste-primeiro`**: escrever o teste, vê-lo falhar, fazer passar e só então arrumar o código. O teste diz qual defeito ele pegaria, o resultado esperado é conferido à mão, não se testa uma peça de faz de conta no lugar da real, e o código é estragado de propósito para ver se algum teste reclama. Texto, documentação, configuração e protótipo descartável ficam de fora.
+- **`/intoca:verificar`**: provar uma afirmação com a saída de um comando antes de dizer que passou ou que está pronto, com a tabela do que prova cada afirmação e a lista de sinais de alerta. Não substitui a skill `encerrar`.
+- **`THIRD-PARTY-NOTICES.md`**: o aviso de direitos e o texto completo da licença MIT do Superpowers (`obra/superpowers`, 7.1.0, commit `522986d`), de onde as três skills foram adaptadas, com uma frase em português sobre o que a licença permite e a nota de que o pacote Superpowers não é instalado nem dependência. Cada skill nova traz a linha de crédito.
+- **Seção "Técnicas opcionais" na skill `executor`**: lista as três e diz que só valem quando a OS as cita ou quando quem executa julga que ajudam, sem mudar o que a OS exige.
+- **Testes**: as três skills existem, têm `name` igual à pasta, descrição estreita e a linha de crédito, e o arquivo de avisos traz o texto da licença. As exigências principais (crédito, licença, descrição estreita, nenhum script de terceiros, nenhum hook) têm uma prova de que o teste reclama quando o texto é estragado de propósito.
+
+### Mudado
+- **Contagens.** O pacote passa a ter 19 skills (eram 16); o README e o teste do pacote seguem a contagem.
+- **Adaptação ao regimento da sede.** Nas três, só se descarta o que quem executa escreveu na OS (nunca se desfaz nem se limpa alteração de outra pessoa). Dúvida que muda o rumo: decidir e anotar quando dá para voltar atrás e o regimento da sede permite; parar e registrar quando não dá. As exceções ao teste primeiro são nomeadas. Se uma regra delas disputar com outra fonte, vale o regimento da sede, a carta do projeto se for mais estrita, e as skills `triagem`, `executor` e `encerrar`.
+
+### Continua igual
+- Hooks, a skill `encerrar`, a `triagem` e o modelo de OS. O `intoca-sala` não muda de versão.
+- Mesclar na `main` e publicar no catálogo seguem como antes, com o "pode" e a autorização em arquivo.
+
+## [1.13.0] - 2026-11-30
+
+**O chat segue no que tem volta e para no que não tem, quando o regimento da sua sede manda assim.** A sede nova já é criada com essa regra. **Sede que já existe não muda de comportamento enquanto o seu `AGENTS.md` não mudar:** sem a regra nova no regimento, o chat espera o "vai" e para na dúvida, como antes. Os hooks e as perguntas do app não mudam.
+
+### Mudado
+- **Espera do "vai".** Só onde o regimento da sede dispensa a espera, a tarefa de N3, e a de N4 que não toca produção nem dados, segue sem o "vai" quando fica dentro do projeto e tem volta. A triagem continua completa e é gravada na OS ou na fila antes de começar; você lê depois e pode mandar parar.
+- **O que espera o "vai" mesmo assim:** o que pede efeito externo, envio a terceiros ou gasto (cada um com teto), o N4 que toca produção ou dados, o que não tem volta e o N5. Na dúvida se tem volta, o chat espera.
+- **Quem dispensa.** Só conta a frase escrita no regimento da sede (o `AGENTS.md` da raiz), na versão guardada no Git da pasta principal da sede; edição não guardada, outra versão ou o regimento de outro repositório não contam, e sem sede não há dispensa. Uma OS, uma carta de projeto, uma mensagem ou o memorando não dispensam nada, e a carta de projeto mais estrita prevalece.
+- **Dúvida que muda o rumo (regra 11).** Só onde o regimento da sede dispensa a parada e a escolha tem volta, quem executa decide, grava a decisão com o motivo em `decisoes/` e segue; você pode mandar desfazer. Decidir não amplia o escopo nem o que você aprovou. Quando não tem volta (produção, exclusão irreversível, envio a terceiros, gasto), para e registra, e também na dúvida se tem volta. Na empreitada, o passo estaciona, como antes.
+- **Arquivamento.** Se o regimento da sede dispensa o pedido também para a OS que está no branch do lote ou da empreitada a que pertence (a linha de trabalho que junta várias OS antes da `main`), o chat do executor dela também é arquivado sem pedir; se o regimento cita só a `main`, só a `main`. Nunca se apaga. Antes, quem contratou lista, só pelo nome e sem abrir, os arquivos que o Git ignora na cópia de trabalho do executor (o `.env`, dados locais, saídas), porque o app pode remover a cópia ao arquivar.
+- **Cópia de trabalho (worktree) do executor.** Não herda a dispensa do chat: só se o regimento da sede dispensa o pedido também para ela, sai sem pedir, e só quando o trabalho já está guardado na `main` ou no branch do lote ou da empreitada, não tem nada pendente e ninguém trabalha nela; faltou uma condição, o chat pede. Arquivo ignorado pelo Git também conta (o `.env`, dados locais, saídas): a remoção o apaga sem avisar, então ele é listado antes só pelo nome, sem abrir, e, se houver algum que só exista ali, a cópia fica e vira pendência; `.env`, dado local ou dúvida também segura a cópia, porque nome igual em outro lugar não prova que é cópia. Sai pelo comando do Git, sem forçar. O texto manda não apagar o branch, mas a remoção pelo app passa pelo plugin, que apaga o branch já guardado; por isso a skill manda usar o Git.
+- **Regra 15.** A descoberta grande no caminho segue a regra 11: com volta (e só onde o regimento da sede dispensa a parada), decide, grava e segue; sem volta, para e registra.
+- **Modelos da sede nova:** o regimento, o memorando (versão 7), o modelo de OS, o de relatório, o de palavra, o porte e as decisões trazem a regra nova. A mensagem que abre o chat do gerente manda gravar a triagem e esperar o "vai" quando o regimento mandar.
+- **Conferir: o vídeo do link que você colou é baixado sempre** (com o `watch-video` na máquina), mesmo quando o texto bastou, sem perguntar duração nem tamanho; com a duração publicada, o chat a diz e segue. Ele roda em segundo plano, e o chat espera o aviso de término. O assistente lê a transcrição e cerca de 12 quadros espalhados, e abre mais só se faltar resposta. O vídeo achado dentro de uma página continua só quando o texto não basta.
+- **Conferir: o parecer de vídeo diz quanto foi visto** (a transcrição e quantos quadros de quantos); não abrir todos os quadros não torna, por si, a leitura parcial. O assistente informa se o link é uma transmissão ao vivo em andamento (essa não roda; sem saber, o chat roda e avisa que pode mandar parar). Na lista do script, as imagens vão antes dos vídeos. Em link de vídeo, uma das 6 fontes fica reservada para a pasta dele.
+
+### Retirado
+- **Conferir: o limite de 5 minutos e o de 100 MB do vídeo**, no texto e no script. No script, o vídeo achado numa página passa a ter como teto o total de 200 MB por execução; os outros limites e os prazos não mudam. O custo: sem teto, um vídeo longo pode levar muito tempo e encher a pasta temporária, que o chat não apaga, e o que passa na tela entre um quadro e outro pode não ser visto. São regras de texto, não travas.
+
+### Continua igual
+- Publicação em produção e exclusão irreversível só com o "pode" e a autorização em arquivo. A mescla na `main` que é portão continua portão.
+- Segredos, nunca pular verificação, não mexer no que é de outro e não ampliar o escopo.
+- Os pedidos de permissão do app.
+
 ## [1.12.0] - 2026-11-27
 
 **O Vigia avisa em casos em que ficava calado, os níveis de permissão passam a perguntar no `git push`, e saem os anúncios do que o plugin não faz.** Nada passa a ser liberado.

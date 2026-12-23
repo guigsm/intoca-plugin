@@ -139,7 +139,12 @@ Cadeia de comando: Executor → Gerente → Diretoria → Proprietário.
 9. **Não tocar no que é de outro.** Alteração preexistente pertence ao proprietário ou a outro
    agente. Não sobrescrever, reverter ou limpar sem identificar a origem e sem autorização.
 10. **Não ampliar o escopo.** Sugestão fora da OS vai para o relatório, sem execução.
-11. **Dúvida que muda o rumo** vira pendência no relatório, e o executor para. Não decide sozinho.
+11. **Dúvida que muda o rumo.** Quando a escolha tem volta, quem executa decide, grava a decisão com o motivo em
+    `ops/decisoes/` do projeto (`diretoria/decisoes/` na sede) e segue; quem contratou e o proprietário leem depois e
+    podem mandar desfazer. Quando não tem volta (produção, exclusão irreversível, envio a terceiros, gasto), vira
+    pendência no relatório e o executor para. Na dúvida se tem volta, para. Decidir não amplia o escopo (regra 10) nem
+    o que foi aprovado (regra 4). Na empreitada, vale a regra 16: o passo estaciona. Carta de projeto mais estrita
+    prevalece.
 12. **Código vive no GitHub.** Sincronizador de arquivos (serviços de nuvem de arquivos e similares) cobre só dados fora do
     Git. Não sincronizar `.git` nem `node_modules`.
 13. **Chat assume o cargo na pasta do seu recurso, conforme o manifesto.** A Diretoria em `<sede>`; gerente e
@@ -160,7 +165,8 @@ Cadeia de comando: Executor → Gerente → Diretoria → Proprietário.
 15. **Foco da OS.** Cada OS cumpre um objetivo, num só recurso e projeto. Pedido novo no meio da OS vira
     outra OS: o chat sugere registrá-la na fila do gerente, em vez de só recusar. É a regra 10 vista do
     lado de quem pede. Exceções: descoberta no caminho que impede a entrega (pequena e dentro do
-    recurso, conserta e registra; grande, para e registra, como manda a regra 11); pacote natural de
+    recurso, conserta e registra; grande, segue a regra 11: com volta, decide, grava e segue; sem volta, para e
+    registra); pacote natural de
     ajustes no mesmo recurso; correção da própria entrega devolvida pela revisão; projeto ocasional,
     sem gerente e sem OS.
 16. **Território da empreitada.** O branch `empreitada/<ID>` de uma empreitada aprovada e a sua worktree são de quem a
@@ -182,8 +188,13 @@ O nível da tarefa decide o ritual, o modelo e o esforço.
 | N5 impasse | Algo que já falhou um nível abaixo, depuração difícil. | Opus 5.5 · xhigh; max só com ok do proprietário |
 
 - **N1 e N2:** triagem de uma linha (nível, recurso, executor) e execução.
-- **N3 ou mais:** triagem completa (os 7 itens da skill `triagem`) e espera do "vai" do proprietário,
-  dado no chat do gerente ou, pela Diretoria, em arquivo de `diretoria/palavras/` (regra 4).
+- **N3 ou mais:** triagem completa (os 7 itens da skill `triagem`), gravada na OS ou na fila antes de começar, que já
+  lista tudo o que a tarefa vai pedir (permissões do app, efeitos externos e envio a terceiros com teto; regra 4).
+  **Sem espera:** N3, e N4 que não toca produção nem dados, seguem sem o "vai" quando o trabalho fica no território do
+  projeto (a pasta e os branches dele nesta máquina, sem efeito fora dela) e tem volta; o proprietário lê a triagem depois e pode mandar parar. **Com espera do "vai"**, dado no chat
+  do gerente ou, pela Diretoria, em arquivo de `diretoria/palavras/` (regra 4): o que pede efeito externo, envio a
+  terceiros ou gasto (cada um com teto), o N4 que toca produção ou dados, o que não tem volta e o N5. Na dúvida se tem
+  volta, espera. Carta de projeto mais estrita prevalece.
 - **Sem triagem:** consulta ou status sem efeito colateral, e pedido que começa com "vai direto".
   Neste caso a classificação é feita e registrada, mas não espera resposta; por isso "vai direto" não
   pré-aprova envio a terceiros nem produção (regra 4).
@@ -201,7 +212,8 @@ O nível da tarefa decide o ritual, o modelo e o esforço.
   exclusão irreversível ou outro ato sem volta, e a mescla na `main` quando é portão) nunca é antecipado: é portão no
   fim, com autorização própria em arquivo (regra 4), depois de o proprietário conferir o resultado; o arquivo da
   aprovação do plano não vale como "pode" do portão. O diário e o relatório fecham antes da conferência, e as worktrees
-  saem só imediatamente antes da mescla. Mudar o envelope exige nova palavra; ajustar o cronograma, não.
+  saem só imediatamente antes da mescla; a exceção é a worktree de uma OS cujo branch já está contido no branch da
+  empreitada, que segue a regra da worktree (Ciclo de vida, item 6). Mudar o envelope exige nova palavra; ajustar o cronograma, não.
   O nível (N1 a N5) continua escolhendo modelo e esforço; o alcance (A0 a A3) decide o que pode ser aprovado antes.
 
 ## Ciclo de vida de uma OS
@@ -221,13 +233,27 @@ O nível da tarefa decide o ritual, o modelo e o esforço.
 5. **Relatório.** Grava `relatorios/<ID>.md` a partir de `modelos/relatorio.md` e libera o recurso
    na fila. Avisa quem contratou, se houver mensagem entre chats.
 6. **Arquivamento.** Quem contratou confere no Git, aceita o relatório e arquiva o chat do executor. Para OS integrada à
-   `main`, este regimento dispensa o pedido ao proprietário: quem contratou arquiva sem pedir, porque arquivar é
-   reversível. OS parada, recusada, com pendência aberta ou ainda não integrada: pede o arquivamento ao proprietário.
-   **Nunca apagar.** É o padrão deste modelo: o proprietário pode mudar o regimento da sede dele. O app ainda pode
-   fazer a própria pergunta. O estado fica no arquivo, não na conversa.
+   `main`, ou ao branch do lote ou da empreitada a que pertence, este regimento dispensa o pedido ao proprietário: quem
+   contratou arquiva sem pedir, porque arquivar é reversível (o chat volta; arquivo ignorado da worktree do executor pode
+   não voltar, por isso a lista abaixo). (O branch do lote ou da empreitada é a linha de trabalho que junta várias OS
+   antes de irem para a `main`.) OS parada, recusada, com pendência aberta ou ainda não integrada: pede o arquivamento
+   ao proprietário. **Nunca apagar.** É o padrão deste modelo: o proprietário pode mudar o regimento da sede dele. O app
+   ainda pode fazer a própria pergunta. O estado fica no arquivo, não na conversa.
+   Chat de executor com worktree própria: antes de arquivar, listar os arquivos ignorados dela só pelo nome, sem abrir,
+   porque o app pode remover a worktree ao arquivar (pelo hook do plugin, que também apaga o branch integrado); se houver
+   algum que fica (abaixo), pede ao proprietário.
+   **Worktree.** A worktree do executor sai, sem pedir, quando o branch dela está contido na `main` ou no branch do lote
+   ou da empreitada a que pertence, a pasta não tem alteração pendente e a remoção não afeta o que está em
+   desenvolvimento. Arquivo ignorado pelo Git também conta (`.env`, dados locais, saídas): a remoção da worktree o apaga
+   sem avisar, então quem remove lista antes os ignorados só pelo nome, sem abrir, com
+   `git ls-files --others --ignored --exclude-standard` (o `git status --ignored` mostra uma pasta ignorada só pelo nome
+   dela); se houver algum que só exista ali, a worktree fica e vira pendência. Nome igual em outro lugar não prova que é
+   cópia: `.env`, dado local ou dúvida, a worktree fica. Faltou uma condição: pede ao proprietário. O branch nunca é apagado junto: a
+   worktree sai pelo Git (`git worktree remove`, sem `--force`), não pela remoção do app, que passa pelo hook do plugin
+   e apaga o branch integrado.
 
-Pendência no meio do caminho: o executor registra no relatório e para. O gerente decide ou sobe à
-Diretoria. Nada de decisão transversal dentro de um executor.
+Pendência no meio do caminho: se a escolha tem volta, o executor decide, grava e segue (regra 11); se não tem, registra
+no relatório e para, e o gerente decide ou sobe à Diretoria. Nada de decisão transversal dentro de um executor.
 
 Dentro de uma empreitada: o executor é assistente em worktree, sem cartão; a integração é no branch da empreitada,
 depois de revisão e verificações verdes; o relatório por OS continua; pendência estaciona o passo (regra 16).
@@ -241,7 +267,7 @@ depois de revisão e verificações verdes; o relatório por OS continua; pendê
 | Ocasional | Nenhum fixo. O proprietário abre um chat avulso quando precisa. | Sem fila própria. Só N1 e N2, com triagem de uma linha. Registro no manifesto. |
 | Pequeno | Um gerente (pode ser compartilhado com projetos vizinhos). Executor sob demanda. | Fila curta no próprio repositório. N3 ou mais com triagem completa. |
 | Médio | Um gerente e até 3 executores ao mesmo tempo, em recursos distintos. | Fila, backlog e OS por tarefa. Worktree por executor de código. Relatório obrigatório. |
-| Grande | Um gerente, plantão de deploy e vários executores. Carta própria (`AGENTS.md` do projeto) e `ops/`. | Triagem completa e "vai" do N3 em diante, relatório por OS, revisão por assistente antes de produção. |
+| Grande | Um gerente, plantão de deploy e vários executores. Carta própria (`AGENTS.md` do projeto) e `ops/`. | Triagem completa do N3 em diante ("vai" conforme a Cerimônia proporcional), relatório por OS, revisão por assistente antes de produção. |
 
 ### Tipos
 

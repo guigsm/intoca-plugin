@@ -8,7 +8,7 @@ tudo e envia ao GitHub antes de avisar o gerente. O gerente lê **este arquivo**
 | --- | --- |
 | Projeto | |
 | OS ou pedido a que se refere | |
-| Tipo | "vai" (executar OS de N3 ou mais) · "pode" (publicação final em produção, exclusão irreversível, outro ato sem volta ou mescla na `main` que é portão) · envio a terceiros com teto · lote programado (blog ou rede social) · decisão · pedido novo |
+| Tipo | "vai" (executar OS que espera o "vai" pela Cerimônia proporcional do regimento) · "pode" (publicação final em produção, exclusão irreversível, outro ato sem volta ou mescla na `main` que é portão) · envio a terceiros com teto · lote programado (blog ou rede social) · decisão · pedido novo |
 | Data e hora (Brasília) | |
 | Onde foi dada | chat da Diretoria |
 

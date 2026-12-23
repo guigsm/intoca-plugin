@@ -106,6 +106,33 @@ test('pendências: abertas, feito e fora de seção; ausente é "sem dados"', ()
   expect(solto.abertas).toEqual([])
 })
 
+const planaCom = (...estados: string[]) =>
+  lerPendencias(`| # | Pedido | Estado |\n| --- | --- | --- |\n${estados.map((e, i) => `| ${i} | p${i} | ${e} |`).join('\n')}\n`)
+
+test('pendências: respondido, baixado, encerrado e substituído encerram; marcas de Markdown no começo não contam', () => {
+  for (const e of [
+    'respondido', 'Respondida em 2026-11-23', 'baixado', 'Baixada em 2026-11-27', 'encerrado', 'ENCERRADA',
+    'substituído por 4', 'substituída', 'substituido', 'Substituida pela 7',
+    '**respondido**', '*feito*', '_baixada_', '__encerrado__', '~substituída', '** Resolvido', '**_Decidido_**',
+  ]) expect(planaCom(e).abertas).toHaveLength(0)
+})
+
+test('pendências: só o começo do estado vale, e o estado mostrado não muda', () => {
+  const estados = [
+    'parcialmente respondido', 'aguardando', 'aberto', 'avaliado em 2026-11-27', 'etapa 1: feito; falta a 2', 'não encerrado',
+    'sem resposta', 'responder até sexta', 'baixar o arquivo', 'encerrar o contrato', 'substituir a chave', '~~riscado~~ aberto',
+  ]
+  expect(planaCom(...estados).abertas.map(a => a.estado)).toEqual(estados)
+})
+
+test('pendências: trecho riscado no começo não vale; sem sobra, a linha conta como aberta', () => {
+  for (const e of ['~~aguardando~~ **Feito', '~~aberto~~ ~~adiado~~ respondido', '**~~aguardando~~** feito', '~~x~~ ~~y~~encerrada']) {
+    expect(planaCom(e).abertas).toHaveLength(0)
+  }
+  const abertos = ['~~respondido~~ reaberto', '~~feito~~ aberto', '~~feito~~', '~~respondido~~ ~~feito~~', '~~a~~ aguardando ~~b~~ feito', 'res~~x~~pondido']
+  expect(planaCom(...abertos).abertas.map(a => a.estado)).toEqual(abertos)
+})
+
 test('texto do /pendencias: uma linha por pendência, teto e vazio', () => {
   const t = textoDasPendencias(lerPendencias(PENDENCIAS))
   expect(t.split('\n')[0]).toBe('3 pendências abertas do proprietário:')

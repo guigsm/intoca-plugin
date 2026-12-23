@@ -180,7 +180,10 @@ envelope não entra: vira adendo, com nova palavra do proprietário.
 - Estacionado que sobrou: <lista, ou "nada">
 - O diário e o relatório são fechados e commitados antes da conferência.
 - Quem conduz remove as worktrees da empreitada só imediatamente antes da mescla (quando é portão, depois do "pode"), sem
-  commit novo no branch e depois de olhar os arquivos ignorados que a remoção levaria; se falhar, o passo estaciona.
-  Havendo arquivo ignorado que não se recria (por exemplo `.env`), não remova: estacione e mostre os nomes.
+  commit novo no branch e depois de listar, só pelo nome e sem abrir, os arquivos ignorados que a remoção levaria; se
+  falhar, o passo estaciona. Havendo arquivo ignorado que só exista ali, não remova: estacione e mostre os nomes. Nome
+  igual em outro lugar não prova que é cópia (um `.env` pode ter outros valores): havendo `.env`, dado local ou dúvida,
+  também não remova: estacione. A worktree de uma OS cujo branch já está contido no branch da empreitada pode
+  sair antes, pela regra da worktree do regimento (Ciclo de vida, item 6).
   Enquanto houver uma, o porteiro segue sem liberar o `merge` fora dela, o `pull` de outro branch e a escrita na pasta
   principal do projeto.

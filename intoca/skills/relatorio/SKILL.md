@@ -15,7 +15,9 @@ Arquivo que o executor grava para quem o contratou. Quem lê pode não ter visto
 4. **Verificações feitas.** Só o que foi de fato conferido, com o resultado. O que não foi
    verificado entra aqui como "não verificado", com o motivo.
 5. **Pendências e dúvidas.** O que depende de outra pessoa, com quem decide. Dúvida que mudaria o
-   rumo fica aqui e o trabalho para.
+   rumo e não tem volta (produção, exclusão irreversível, envio a terceiros, gasto) fica aqui e o trabalho para. Também
+   a que tem volta, salvo onde o regimento da sede dispensa a parada (regra 11; o que conta, na skill `triagem`), e a
+   dúvida sobre ter volta. Decisão tomada assim entra aqui com o arquivo de `decisoes/` e o motivo, em uma linha.
 6. **Recurso liberado.** Nome do recurso e se há alteração não integrada.
 7. **Sugestões fora do escopo.** Observações úteis, sem execução e sem tom de pedido.
 

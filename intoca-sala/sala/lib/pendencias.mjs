@@ -1,10 +1,23 @@
 // Pendências do proprietário: a seção `## Esperando o proprietário` da fila da sede (`diretoria/fila.md`) e da
-// fila de cada projeto ativo (`<pasta do projeto>/ops/fila.md`). Só leitura. Linha aberta é a que não tem
-// estado `feito` (nem resolvido, decidido, cancelado...). Arquivo ausente ou sem tabela: "sem dados", nunca zero escondido.
-import { join, resolve } from 'node:path';
+// fila de cada projeto ativo (`<pasta_atual>/ops/fila.md`; só quando esse arquivo não existe, `<pasta_futura>/ops/fila.md`).
+// Só leitura. Linha aberta é a que não tem o estado começando por `feito` (nem resolvido, decidido, cancelado,
+// respondido, encerrado...). Arquivo ausente ou sem tabela: "sem dados", nunca zero escondido.
+import { existsSync } from 'node:fs';
+import { isAbsolute, join, resolve } from 'node:path';
 import { fold, isDirectory, readText } from './descoberta.mjs';
 
-const ENCERRADA = /^(?:feito|feita|conclu[ií]d|fechad|cumprid|resolvid|decidid|cancelad|descartad|arquivad)/;
+// Só o começo do estado vale ("parcialmente respondido" segue aberto). A mesma regra vive em `hooks/pendencias.ts`.
+const ENCERRADA = /^(?:feito|feita|conclu[ií]d|fechad|cumprid|resolvid|decidid|cancelad|descartad|arquivad|(?:respondid|baixad|encerrad|substituid)[oa])/;
+// Trecho riscado no começo (`~~feito~~ aberto`) deixa de valer; depois, as marcas de Markdown (`**feito**`) não contam.
+// Se não sobrar nada, a linha segue aberta. O texto devolvido não muda.
+function valendo(estado) {
+  for (let s = estado; ; ) {
+    const semRiscado = s.replace(/^[*_\s]*~~.*?~~/, '');
+    if (semRiscado === s) return s.replace(/^[*_~\s]+/, '');
+    s = semRiscado;
+  }
+}
+const encerrada = (estado) => ENCERRADA.test(valendo(fold(estado)));
 const TITULO = /^#{1,6}\s+esperando o proprietario\s*$/;
 const LIMITE = 200;
 
@@ -39,7 +52,7 @@ export function lerEsperando(texto) {
       if (pedido === '') continue;
       const dado = (i) => (i >= 0 ? c[i] ?? '' : '');
       const estado = dado(idx.estado);
-      if (ENCERRADA.test(fold(estado))) continue;
+      if (encerrada(estado)) continue;
       if (abertas.length >= LIMITE) break;
       abertas.push({ numero: dado(idx.numero), tipo: dado(idx.tipo), pedido, onde: dado(idx.onde), desde: dado(idx.desde), estado });
     }
@@ -47,6 +60,19 @@ export function lerEsperando(texto) {
   } catch {
     return { lida: false, motivo: 'fora do formato', abertas: [] };
   }
+}
+
+// A fila de um projeto: a de `pasta_atual`; só quando esse arquivo não existe, a de `pasta_futura` (o hub na sede),
+// se ela existir e não for a fila da `pasta_atual` de outro projeto (essa é dele). Nunca as duas. Sem nenhuma, devolve a de
+// `pasta_atual`.
+const filaEm = (pasta) => join(pasta, 'ops', 'fila.md');
+const chaveDe = (caminho) => fold(resolve(caminho));
+
+function filaDoProjeto({ pasta_atual: atual, pasta_futura: futura }, donas) {
+  const primeira = filaEm(atual);
+  if (existsSync(primeira) || typeof futura !== 'string' || !isAbsolute(futura)) return primeira;
+  const segunda = filaEm(futura);
+  return !donas.has(chaveDe(segunda)) && existsSync(segunda) ? segunda : primeira;
 }
 
 // As filas que o manifesto aponta: a da sede e a de cada projeto ativo com pasta. Devolve
@@ -57,12 +83,17 @@ export function pendenciasDaSede({ raiz, projects }) {
   const ausentes = [];
   const vistos = new Set();
   const alvos = [{ origem: 'sede', arquivo: 'diretoria/fila.md', caminho: join(raiz, 'diretoria', 'fila.md') }];
-  for (const p of projects) {
-    if (p.status !== 'ativo' || !p.pasta_atual || !isDirectory(p.pasta_atual)) continue;
-    alvos.push({ origem: p.nome, arquivo: 'ops/fila.md', caminho: join(p.pasta_atual, 'ops', 'fila.md') });
+  // Pasta que não é texto (lista, mapa no manifesto): o projeto fica de fora, sem derrubar a contagem.
+  const ativos = projects.filter((p) => p.status === 'ativo' && typeof p.pasta_atual === 'string' && p.pasta_atual);
+  const donas = new Set(ativos.map((p) => chaveDe(filaEm(p.pasta_atual))));
+  for (const p of ativos) {
+    const caminho = filaDoProjeto(p, donas);
+    // Sem a pasta atual e sem fila na futura, o projeto fica de fora (nem em `ausentes`).
+    if (!isDirectory(p.pasta_atual) && !existsSync(caminho)) continue;
+    alvos.push({ origem: p.nome, arquivo: 'ops/fila.md', caminho });
   }
   for (const a of alvos) {
-    const chave = fold(resolve(a.caminho));
+    const chave = chaveDe(a.caminho);
     if (vistos.has(chave)) continue;
     vistos.add(chave);
     const texto = readText(a.caminho);

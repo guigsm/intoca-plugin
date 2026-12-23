@@ -14,9 +14,9 @@
 //   - IP que não é unicast global (a tabela FAIXAS, abaixo), escrito direto no endereço ou em QUALQUER registro do nome;
 //   - mais de 3 redirecionamentos; cada destino passa pelas mesmas regras (e pela resolução de novo);
 //   - resposta diferente de 200, resposta comprimida, tipo declarado fora da lista, tipo declarado que não bate com a assinatura
-//     dos primeiros bytes (SVG nunca entra), imagem acima de 10 MB, vídeo acima de 100 MB, mais de 20 endereços ou mais de 200 MB
-//     por execução (contados pelos bytes recebidos), corpo maior ou menor que o anunciado, prazo esgotado (120 s por arquivo,
-//     300 s por execução);
+//     dos primeiros bytes (SVG nunca entra), imagem acima de 10 MB, mais de 20 endereços ou mais de 200 MB por execução
+//     (contados pelos bytes recebidos; o vídeo não tem teto próprio, o dele é esse total), corpo maior ou menor que o anunciado,
+//     prazo esgotado (120 s por arquivo, 300 s por execução);
 //   - pasta temporária cujo caminho real fica dentro de uma sede (pasta com `sede.yaml`) ou de um repositório (pasta com `.git`).
 // A conexão vai ao IP conferido (nenhuma resolução nova), com agente novo a cada pedido (sem reaproveitar conexão nem sessão),
 // sem proxy, com a lista de certificados do próprio Node fixada no código e o certificado conferido contra o nome original.
@@ -36,7 +36,6 @@ import { fileURLToPath } from 'node:url';
 
 const MB = 1024 * 1024;
 export const TETO_IMAGEM = 10 * MB;
-export const TETO_VIDEO = 100 * MB;
 export const TETO_EXECUCAO = 200 * MB;
 export const TETO_ARQUIVOS = 20;
 export const REDIRECIONAMENTOS = 3;
@@ -93,7 +92,7 @@ export const MOTIVOS = Object.freeze({
   assinatura: 'o conteúdo não bate com o tipo declarado',
   tamanhoInvalido: 'tamanho anunciado inválido',
   tamanhoAnunciado: 'tamanho anunciado acima do teto',
-  teto: 'acima do teto do tipo (imagem 10 MB, vídeo 100 MB)',
+  teto: 'acima do teto da imagem (10 MB)',
   tetoExecucao: 'acima do teto da execução (200 MB)',
   maiorQueAnunciado: 'corpo maior que o anunciado',
   menorQueAnunciado: 'corpo menor que o anunciado',
@@ -351,7 +350,7 @@ async function receber(resposta, indice, pasta, ctx) {
   if (!Object.hasOwn(TIPOS, declarado)) throw new Recusa('tipo');
   const codificacao = cabecalho(resposta.headers, 'content-encoding');
   if (codificacao !== undefined && String(codificacao).trim().toLowerCase() !== 'identity') throw new Recusa('compressao');
-  const tetoDoTipo = TIPOS[declarado].video ? TETO_VIDEO : TETO_IMAGEM;
+  const tetoDoTipo = TIPOS[declarado].video ? Infinity : TETO_IMAGEM; // o vídeo não tem teto próprio: vale o total da execução
   let anunciado = null;
   const tamanho = cabecalho(resposta.headers, 'content-length');
   if (tamanho !== undefined) {

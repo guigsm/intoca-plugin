@@ -142,8 +142,10 @@ solta, o lote só vale onde o regimento da sede o diz; regimento que não diz: u
   dentro. Os pedidos de permissão do app são outra coisa e continuam. O território nunca cobre produção nem ato sem volta;
   a única exceção é o envio com o teto aprovado.
 - **Ao fim da empreitada, o gerente remove a worktree dela** (e as das OS que ficaram), só imediatamente antes da mescla
-  (seção "Fim e portões"). Enquanto houver uma pasta `<fim da pasta_atual>-empreitada-*` em `<sede>/_worktrees/`, as
-  restrições do porteiro continuam.
+  (seção "Fim e portões"). A worktree de uma OS cujo branch já está contido no branch da empreitada pode sair antes, pela
+  regra da worktree do executor (seção "Arquivamento"), só se o regimento da sede dispensa o pedido também para ela.
+  Enquanto houver uma pasta `<fim da pasta_atual>-empreitada-*` em `<sede>/_worktrees/`, as restrições do porteiro
+  continuam.
 
 ## Onde vivem o plano e o diário
 
@@ -256,10 +258,26 @@ Dentro da empreitada não há chat de executor a arquivar. Para OS comuns, quem 
 
 - se o regimento da sede dispensa o pedido para OS integrada à `main`, quem contratou confere no Git, aceita o relatório
   e arquiva o chat do executor sem pedir ao proprietário;
+- se o regimento da sede dispensa o pedido também para OS integrada ao branch do lote ou da empreitada a que pertence (a
+  linha de trabalho que junta várias OS antes de irem para a `main`), quem contratou arquiva sem pedir também essa; se ele
+  cita só a `main`, só a `main`;
 - se o regimento da sede não dispensa ou não diz, quem contratou pede o arquivamento ao proprietário, como sempre.
 
 OS parada, recusada, com pendência aberta ou ainda não integrada: pede-se como sempre. **Nunca apagar.** Isso não tira uma
 pergunta do próprio app, se houver.
+
+Executor de OS comum com worktree própria: antes de arquivar o chat, quem contratou lista os arquivos ignorados dela só
+pelo nome, sem abrir (`git -C <pasta> ls-files --others --ignored --exclude-standard`; o `git status --ignored` mostra
+uma pasta ignorada só pelo nome dela), porque o app pode remover a worktree ao arquivar. Se houver ignorado que segura a
+worktree (abaixo), não arquive o chat: peça ao proprietário. A worktree não herda a dispensa
+do chat: se o regimento da sede dispensa o pedido também para ela, sai sem pedir só com todas as condições da skill
+`gerente` ("Ao terminar": branch contido, pasta sem alteração pendente, nenhum ignorado que só exista ali, nada em
+desenvolvimento), pelo `git worktree remove` sem `--force`; faltou uma, pede. Arquivo ignorado pelo Git também conta
+(`.env`, dados locais, saídas): se houver algum que só exista ali, a worktree fica e vira pendência. Nome igual em outro
+lugar não prova que é cópia: `.env`, dado local ou dúvida, a worktree fica. O branch não é apagado à mão; a remoção
+pelo app ou pelo `ExitWorktree` passa pelo hook do plugin, que apaga o branch integrado, e por isso não se usa. As
+worktrees da própria empreitada não saem por esta regra: saem só imediatamente antes da mescla (seção "Fim e portões");
+a de uma OS cujo branch já está contido no branch da empreitada pode sair antes, pela regra acima.
 
 ## Fim e portões
 
@@ -270,9 +288,12 @@ pergunta do próprio app, se houver.
 3. **A3 nunca é antecipado:** a publicação final em produção, a exclusão irreversível, outro ato sem volta e a mescla na
    `main` quando ela é portão só com o "pode" dado depois da conferência, com a autorização gravada em arquivo. Sem o
    "pode", o branch fica como está.
-4. As worktrees saem só **imediatamente antes da mescla** (quando ela é portão, depois do "pode"), sem commit novo no
-   branch e depois de olhar os arquivos ignorados que a remoção levaria. Se a remoção falhar, o passo estaciona.
-   Havendo arquivo ignorado que não se recria (por exemplo `.env`), não remova: estacione e mostre os nomes.
+4. As worktrees da empreitada saem só **imediatamente antes da mescla** (quando ela é portão, depois do "pode"), sem
+   commit novo no branch e depois de listar, só pelo nome e sem abrir, os arquivos ignorados que a remoção levaria. Se
+   a remoção falhar, o passo estaciona. Havendo arquivo ignorado que só exista ali, não remova: estacione e mostre os
+   nomes. Nome igual em outro lugar não prova que é cópia (um `.env` pode ter outros valores): havendo `.env`, dado
+   local ou dúvida, também não remova: estacione. A de uma OS cujo branch já está contido no branch da empreitada pode sair
+   antes, pela regra da seção "Arquivamento".
 
 **Mescla na `main`.** Só é portão quando a `main` publica ou é o que está em uso (um deploy que parte dela, um plugin lido
 direto dela). O pré-voo diz o caso **com a prova** (o arquivo, a configuração ou a página que mostra o que ela faz), e

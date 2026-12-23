@@ -29,6 +29,19 @@ async function pendenciasDe(porta: Porta, caminho: string): Promise<PendenciasLi
   return 'texto' in lido ? lerPendencias(lido.texto) : pendenciasSemDados(lido.motivo)
 }
 
+const filaEm = (pasta: string): string => juntar(pasta, 'ops', 'fila.md')
+
+/**
+ * A `ops/fila.md` de `pasta_atual`; só quando esse arquivo não existe, a de `pasta_futura`, se ela existir e não for a
+ * fila da `pasta_atual` de outro projeto (`donas`: essa é dele).
+ */
+async function caminhoDaFila(porta: Porta, atual: string, futura: string | undefined, donas: Set<string>): Promise<string> {
+  const primeira = filaEm(atual)
+  if (!absoluto(futura) || (await porta.existe(primeira))) return primeira
+  const segunda = filaEm(futura)
+  return !donas.has(canon(segunda)) && (await porta.existe(segunda)) ? segunda : primeira
+}
+
 /**
  * Lê `diretoria/fila.md`, a `ops/fila.md` de cada projeto do manifesto e as pendências do proprietário.
  * Cada bloco que falha vira "sem dados" com o motivo; o resto segue. `agora` mede o custo da leitura.
@@ -44,11 +57,13 @@ export async function carregarPainel(porta: Porta, res: Resolucao, agora: () => 
     pedidos.push(filaDe(porta, caminho, projeto, sigla))
   }
   pedir(juntar(res.sede, 'diretoria', 'fila.md'), 'Diretoria', 'DIR')
-  for (const p of (res.manifesto?.projetos ?? []).slice(0, LIMITE_PROJETOS)) {
+  const lidos = (res.manifesto?.projetos ?? []).slice(0, LIMITE_PROJETOS).flatMap(p =>
     // Candidato do manifesto ainda não é projeto: não tem fila a ler.
-    if (!absoluto(p.pastaAtual) || p.nome === '' || semAcento(p.status ?? '') === 'candidato') continue
-    pedir(juntar(p.pastaAtual, 'ops', 'fila.md'), p.nome, p.sigla ?? '')
-  }
+    !absoluto(p.pastaAtual) || p.nome === '' || semAcento(p.status ?? '') === 'candidato' ? [] : [{ p, atual: p.pastaAtual }],
+  )
+  const donas = new Set(lidos.map(({ atual }) => canon(filaEm(atual))))
+  const caminhos = lidos.map(async ({ p, atual }) => ({ p, caminho: await caminhoDaFila(porta, atual, p.pastaFutura, donas) }))
+  for (const { p, caminho } of await Promise.all(caminhos)) pedir(caminho, p.nome, p.sigla ?? '')
   const [filas, dasFilas, daSala] = await Promise.all([
     Promise.all(pedidos),
     pendenciasDe(porta, juntar(res.sede, 'diretoria', 'pendencias-do-proprietario.md')),

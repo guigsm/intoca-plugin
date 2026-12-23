@@ -32,8 +32,13 @@ Nada é duplicado: tudo vem do manifesto e das pastas, a cada requisição (sem 
   `env: {mapa}`, `url`, `descricao`, `suite`, `membro_de`. O `inicia:` do manifesto é texto para gente; **não é
   executado**. Ferramenta sem `command` aparece sem Iniciar e entra em `faltaNoManifesto` de `/api/saude`: a Diretoria
   (dona do `sede.yaml`) completa; a sala não inventa.
-- **Pendências:** a seção `## Esperando o proprietário` de `diretoria/fila.md` e de `<pasta do projeto>/ops/fila.md` de
-  cada projeto ativo. Linha com estado `feito`, resolvido, decidido, cancelado ou arquivado sai da contagem.
+- **Pendências:** a seção `## Esperando o proprietário` de `diretoria/fila.md` e da fila de cada projeto ativo:
+  `<pasta_atual>/ops/fila.md` e, só quando esse arquivo não existe, `<pasta_futura>/ops/fila.md` (nunca as duas; a fila da
+  `pasta_atual` de outro projeto é sempre dele). Sai
+  da contagem a linha cujo estado **começa** por feito, concluído, fechado, cumprido, resolvido, decidido, cancelado,
+  descartado, arquivado, respondido, baixado, encerrado ou substituído (ou o feminino), com ou sem acento e mesmo com
+  `**` ou `_` na frente. Trecho riscado (`~~...~~`) no começo não vale: `~~aguardando~~ feito` sai, `~~feito~~ aberto`
+  conta, e estado só riscado conta. "Parcialmente respondido", "aguardando", "aberto" e "avaliado" continuam contando.
 
 ## "Abrir" em toda Toca
 
@@ -144,3 +149,8 @@ paciência para máquina lenta e sem nunca relançar uma subida em andamento; um
 (`animada.auto: true`), os dois sobem também a sala animada, uma vez, se ela não responder em `/api/health`; o hook em si nunca
 a sobe, e ela não fica presa ao serviço. Para parar: desmarque a caixa ou ponha `"auto": false` em `animada`. Detalhes, estado em
 `~/.intoca/` e como desligar: [`../README.md`](../README.md).
+
+No Windows o serviço roda em prioridade de processo normal. Quem já tinha instalado: a tarefa guarda o caminho absoluto do pacote;
+se a atualização trocou a pasta (pelo catálogo, ela muda a cada versão), **só instalar o serviço de novo resolve**. Só quando a
+pasta não mudou a prioridade chega no próximo reinício do serviço (uma sala que já está de pé não muda), e a tarefa agendada em si
+só fica normal instalando de novo.

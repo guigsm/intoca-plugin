@@ -6,10 +6,13 @@
 //                       "Subir a sala animada junto com o sistema" (`animada.auto` em sala.json), sobe a Animada uma vez.
 //   --servico           Para o serviço de logon (servico.mjs): igual ao vigia (inclusive a Animada), mas fica vivo enquanto a
 //                       Clássica viver, para o agendador do sistema reiniciar se ela cair. A Animada não fica presa ao serviço.
+//                       No Windows, se este processo nasceu abaixo da prioridade normal (tarefa registrada sem `<Priority>`),
+//                       sobe para a normal antes de subir a Clássica; o que for lançado daqui em diante herda.
 //
 // O hook nunca derruba nem atrasa o início do chat: qualquer erro termina em silêncio com código 0.
 import { spawn } from 'node:child_process';
 import { realpathSync } from 'node:fs';
+import { constants, getPriority, setPriority } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { casaDe } from '../lib/estado.mjs';
 import { desligado, lancarServidor, registrar, subirAnimada, vigiar } from './lancador.mjs';
@@ -27,8 +30,28 @@ export async function rodarVigia(casa, deps = {}) {
   return { classica: r, animada: a };
 }
 
+/**
+ * Sobe este processo para a prioridade normal, se ele estiver abaixo dela. Só no Windows, onde o Agendador de Tarefas cria o
+ * processo abaixo do normal quando a tarefa não diz outra coisa. Nunca baixa uma prioridade mais alta e nunca lança.
+ * No `os` do Node, número maior é prioridade menor (0 é a normal).
+ */
+export function ajustarPrioridade(casa, deps = {}) {
+  if ((deps.sistema ?? process.platform) !== 'win32') return 'fora-do-windows';
+  try {
+    const normal = constants.priority.PRIORITY_NORMAL;
+    if ((deps.getPriority ?? getPriority)() <= normal) return 'ja-normal';
+    (deps.setPriority ?? setPriority)(normal);
+    registrar(casa, 'serviço: o processo estava abaixo da prioridade normal; subiu para a normal');
+    return 'subiu';
+  } catch (e) {
+    registrar(casa, `serviço: não consegui subir a prioridade do processo (${e?.message ?? e}); sigo assim mesmo`);
+    return 'falhou';
+  }
+}
+
 /** O serviço de logon: como o vigia, mas acompanha a Clássica (presa a este processo) e sai com erro se ela cair. */
 export async function rodarServico(casa, deps = {}) {
+  ajustarPrioridade(casa, deps); // antes de lançar qualquer coisa: os filhos herdam
   // Dentro do serviço o agendador do sistema cuida da vida deste processo: a sala sobe presa a ele, que a acompanha e,
   // se ela cair, sai com erro para o agendador reiniciar.
   let filho = null;

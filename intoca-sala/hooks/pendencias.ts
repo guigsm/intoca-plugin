@@ -1,11 +1,22 @@
 // Pendências do proprietário: `diretoria/pendencias-do-proprietario.md` (mantido pela Secretaria).
-// Aberta é a linha de tabela sob um título "Abertas" cujo estado não diz `feito` (nem resolvido, decidido ou
-// cancelado). Sem título "Abertas", vale toda tabela de pendências (coluna `Pedido`) com a mesma regra de estado.
+// Aberta é a linha de tabela sob um título "Abertas" cujo estado não começa por `feito` (nem resolvido, decidido,
+// cancelado, respondido, encerrado...). Sem título "Abertas", vale toda tabela de pendências (coluna `Pedido`) com a mesma regra de estado.
 // Arquivo ausente ou fora do formato: "sem dados", nunca zero escondido.
 import type { Pendencia, PendenciasLidas } from '../types'
 import { coluna, cortar, lerTabelas, semAcento } from './tabela'
 
-const ENCERRADA = /^(?:feito|feita|conclu[ií]d|fechad|cumprid|resolvid|decidid|cancelad|descartad|arquivad)/
+// Só o começo do estado vale ("parcialmente respondido" segue aberto). A mesma regra vive em `sala/lib/pendencias.mjs`.
+const ENCERRADA = /^(?:feito|feita|conclu[ií]d|fechad|cumprid|resolvid|decidid|cancelad|descartad|arquivad|(?:respondid|baixad|encerrad|substituid)[oa])/
+// Trecho riscado no começo (`~~feito~~ aberto`) deixa de valer; depois, as marcas de Markdown (`**feito**`) não contam.
+// Se não sobrar nada, a linha segue aberta. O texto mostrado não muda.
+function valendo(estado: string): string {
+  for (let s = estado; ; ) {
+    const semRiscado = s.replace(/^[*_\s]*~~.*?~~/, '')
+    if (semRiscado === s) return s.replace(/^[*_~\s]+/, '')
+    s = semRiscado
+  }
+}
+const encerrada = (estado: string): boolean => ENCERRADA.test(valendo(semAcento(estado)))
 const LIMITE = 200
 
 export function lerPendencias(texto: string): PendenciasLidas {
@@ -23,7 +34,7 @@ export function lerPendencias(texto: string): PendenciasLidas {
         const pedido = c[iPedido] ?? ''
         if (pedido === '') continue
         const estado = iEstado >= 0 ? c[iEstado] ?? '' : ''
-        if (ENCERRADA.test(semAcento(estado))) continue
+        if (encerrada(estado)) continue
         if (abertas.length >= LIMITE) break
         abertas.push({
           numero: iNumero >= 0 ? c[iNumero] ?? '' : '',

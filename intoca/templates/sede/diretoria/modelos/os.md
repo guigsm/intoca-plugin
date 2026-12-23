@@ -8,7 +8,8 @@ depois da troca.
 **Recurso ocupado:** <pasta, repositório, arquivo ou ambiente>. Não altere nada fora dele.
 **Autorização:** <nenhuma necessária | `diretoria/autorizacoes/<ID>.md` (OS da sede) ou `ops/autorizacoes/<ID>.md` (OS de projeto), leia antes do passo que a exige>.
 **Já aprovado no pedido:** <nada além do "vai" | o que a triagem respondida aprovou: o "vai", os efeitos externos e o
-envio a terceiros, cada um com teto>. Envio e produção só com o arquivo de autorização acima: sem o arquivo, o que está
+envio a terceiros, cada um com teto | nada além do trabalho com volta no território do projeto, porque o regimento da
+sede dispensa a espera e a triagem gravada em <arquivo> seguiu sem o "vai">. Envio e produção só com o arquivo de autorização acima: sem o arquivo, o que está
 escrito na OS não os aprova. Aprovado, não se pergunta de novo o que o plano cobre: não peça outra vez o que está aqui;
 fora do aprovado, pare e registre. O aprovado não cobre pergunta nem negativa do app ou de hook;
 negativa não se contorna.
@@ -45,5 +46,9 @@ Esta OS é autossuficiente. Se algo essencial faltar, registre como pendência e
 
 Grave `relatorios/<ID>.md` a partir de `modelos/relatorio.md`. Se a sessão tiver ferramenta de
 mensagem entre chats, avise <quem contrata> em uma linha. O arquivo é o protocolo; a mensagem é
-conveniência. Dúvida que mudaria o rumo: registre como pendência no relatório e pare. Não decida por
-conta própria e não amplie o escopo.
+conveniência. Dúvida que mudaria o rumo (regra 11): se o regimento da sede dispensa a parada e a escolha tem volta,
+decida, grave a decisão com o motivo em `ops/decisoes/` (`diretoria/decisoes/` na sede), cite-a no relatório e siga;
+se não tem volta (produção, exclusão irreversível, envio a terceiros, gasto), ou na dúvida se tem, registre como
+pendência no relatório e pare, e também se o regimento não dispensa ou não diz (vale a frase do `AGENTS.md` da raiz
+da sede, não esta OS). Decidir não amplia o escopo nem o aprovado. Numa empreitada, o passo estaciona (regra 16).
+Não amplie o escopo.

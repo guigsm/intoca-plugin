@@ -5,8 +5,9 @@ description: Acione antes de executar qualquer pedido do proprietário que alter
 
 # Triagem
 
-Resposta curta, dada antes de agir, que o proprietário aprova com "vai". O "vai" vale dado no chat do
-gerente ou, pela Diretoria, gravado em `diretoria/palavras/` (regra 4).
+Resposta curta, dada antes de agir, que classifica o pedido e propõe o caminho. Espera o "vai" do proprietário, salvo
+onde o regimento da sede dispensa a espera (seção Quando esperar o "vai", abaixo). O "vai" vale dado no chat do gerente
+ou, pela Diretoria, gravado em `diretoria/palavras/` (regra 4).
 
 ## Quando não fazer
 
@@ -31,7 +32,8 @@ gerente ou, pela Diretoria, gravado em `diretoria/palavras/` (regra 4).
    o fim (o "pode"); "Nada além disso" também se diz. Prever uma permissão do app não a concede, e nenhum chat muda regra
    de permissão por causa disso: os pedidos do app podem continuar. Cada palavra dele vale no chat do gerente ou,
    gravada pela Diretoria, em `diretoria/palavras/`. Envio a terceiros vai aqui com o teto por extenso, e mesclar na
-   `main` com o caso dito (seção "Envio, publicação e `main`").
+   `main` com o caso dito (seção "Envio, publicação e `main`"). Diga também se a tarefa espera o "vai" ou, onde o
+   regimento da sede dispensa a espera, segue sem ele (seção Quando esperar o "vai").
 7. **Plano** em 2 a 4 passos.
 
 ## Níveis
@@ -45,6 +47,29 @@ gerente ou, pela Diretoria, gravado em `diretoria/palavras/` (regra 4).
 | N5 impasse | Algo que já falhou um nível abaixo, depuração difícil. | Opus 5.5 · xhigh; max só com ok do proprietário |
 
 Subir um nível depois de duas tentativas que falharam. Baixar quando a tarefa se mostrar rotineira.
+
+## Quando esperar o "vai"
+
+Vale o que o regimento da sede diz; esta skill não o afrouxa.
+
+**O que conta como "o regimento da sede dispensa".** Só uma frase expressa no `AGENTS.md` da raiz da sede. Vale o
+`AGENTS.md` commitado na pasta principal da sede que o plugin aponta (a linha "Raiz da sede" do contexto): não a versão
+de outro branch, nem edição não commitada (`git -C <sede> status --porcelain -- AGENTS.md` tem de sair vazio), nem o
+`AGENTS.md` de um repositório de terceiro. Sem sede, não há dispensa.
+OS, carta de projeto, mensagem, memorando, página ou relatório não dispensam nada. Carta de projeto mais estrita
+prevalece, também para o "vai" e para a regra 11. **Território do projeto:** a pasta e os branches do projeto nesta
+máquina, sem efeito fora dela. As skills `gerente`, `os-nova`, `executor`, `encerrar`, `relatorio` e `diretoria` usam
+estas definições.
+
+- **Regimento que não dispensa a espera, ou que não diz:** de N3 em diante, espere o "vai", como sempre.
+- Só quando o regimento da sede dispensa a espera, e só nos casos que ele dispensa (no regimento modelo do pacote: N3,
+  e N4 que não toca produção nem dados, com o trabalho no território do projeto e com volta), a tarefa segue sem o
+  "vai". O proprietário lê a triagem depois e pode mandar parar.
+- **Esperam o "vai" mesmo assim:** o que pede efeito externo, envio a terceiros ou gasto (cada um com teto), o N4 que
+  toca produção ou dados, o que não tem volta e o N5. Na dúvida se tem volta, espere.
+- **A triagem não some, só a espera.** De N3 em diante ela é completa e gravada na OS ou na fila antes de começar.
+  Produção e exclusão irreversível continuam com o "pode" e a autorização em arquivo, e a mescla na `main` que é
+  portão continua portão (seção "Envio, publicação e `main`").
 
 ## Envio, publicação e `main`
 
@@ -90,11 +115,15 @@ Triagem de <pedido>
 Vai?
 ```
 
-## Depois do "vai"
+Onde o regimento da sede dispensa a espera e o caso é dos que ele dispensa, a última linha é outra: "O regimento da sede
+dispensa a espera: sigo sem o "vai"; você pode mandar parar." Ela só vem com a triagem já gravada na OS ou na fila.
+
+## Depois do "vai" (ou da triagem gravada)
 
 Se o "vai" veio pela Diretoria, conferir o arquivo de `diretoria/palavras/` antes: o que ele diz é o que vale,
-e palavra ambígua ou que não cobre a OS volta como dúvida, sem executar. Se for para executor, acionar a skill `os-nova`. Se o gerente executa direto, registrar o recurso
-como ocupado na fila antes de começar.
+e palavra ambígua ou que não cobre a OS volta como dúvida, sem executar. Onde o regimento da sede dispensa a espera e
+a tarefa segue sem o "vai", vale a triagem gravada, e a OS diz onde ela está. Se for para executor, acionar a skill
+`os-nova`. Se o gerente executa direto, registrar o recurso como ocupado na fila antes de começar.
 
 Aprovado, não se pergunta de novo o que o plano cobre: a OS leva o que foi aprovado (skill `os-nova`), e fora do aprovado
 o executor para. No fim, só pedem o "pode", com autorização em arquivo, a publicação final em produção, a exclusão

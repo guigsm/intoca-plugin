@@ -3,6 +3,22 @@
 Todas as mudanças notáveis deste pacote ficam aqui. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.4.9] - 2026-12-10
+
+### Corrigido
+- Windows: a sala que subia pelo serviço de logon rodava em prioridade de processo abaixo da normal (o padrão do Agendador de
+  Tarefas), e os servidores iniciados por ela herdavam. A tarefa passa a pedir prioridade normal, e o serviço, se ainda assim começar
+  abaixo do normal, sobe o próprio processo para a normal antes de subir a sala. Uma prioridade mais alta nunca é baixada.
+- Quem já tinha instalado o serviço: a tarefa guarda o caminho absoluto do pacote. Se a atualização trocou a pasta (pelo catálogo,
+  ela muda a cada versão), **é preciso instalar o serviço de novo**. Só quando a pasta não mudou a prioridade de processo chega no
+  próximo reinício do serviço (uma sala que já está de pé não muda), e a tarefa agendada em si só fica normal instalando de novo.
+- Contagem de pendências: linha cujo estado começa por respondido, baixado, encerrado ou substituído (ou o feminino, com ou
+  sem acento) deixa de contar como aberta, na sala e no painel do app; `*` e `_` no começo do estado não atrapalham mais a
+  leitura, e o trecho riscado (`~~...~~`) no começo não vale (`~~feito~~ aberto` segue aberta). Só o começo do que sobra vale:
+  "parcialmente respondido", "aguardando", "aberto" e "avaliado" seguem abertos.
+- Fila do projeto: quando `<pasta_atual>/ops/fila.md` não existe, a sala e o painel do app passam a ler `<pasta_futura>/ops/fila.md`
+  (projeto cuja fila mora no hub da sede). Nunca as duas, e a fila da `pasta_atual` de outro projeto é sempre dele.
+
 ## [0.4.8] - 2026-11-21
 
 ### Alterado

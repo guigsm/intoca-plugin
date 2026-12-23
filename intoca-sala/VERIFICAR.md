@@ -45,8 +45,9 @@ Digite `/pendencias`.
 
 - **Deve aparecer:** no chat, "N pendências abertas do proprietário:" e uma linha por pendência (número, pedido,
   onde, estado), no máximo 20, e o painel abre.
-- Confira com o arquivo `diretoria/pendencias-do-proprietario.md`: o número de linhas sob "Abertas" que não dizem
-  `feito` deve ser o mesmo.
+- Confira com o arquivo `diretoria/pendencias-do-proprietario.md`: o número de linhas sob "Abertas" cujo estado não
+  começa por um encerramento (`feito`, resolvido, respondido, baixado, encerrado, substituído...) deve ser o mesmo.
+  Com a InToca Sala no ar, a conta vem das filas, não desse arquivo.
 
 ### 4. Linha de status
 
