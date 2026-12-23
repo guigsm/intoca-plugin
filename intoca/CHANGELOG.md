@@ -3,6 +3,14 @@
 Todas as mudanças notáveis deste pacote ficam aqui. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.14.1] - 2026-12-23
+
+**Um endereço de exemplo trocado na skill `conferir`, sem mudar o que ela faz.**
+
+### Corrigido
+- **Antivírus acusava a skill `conferir`.** O Kaspersky desta máquina classificava o arquivo da skill como ameaça e o apagava. A causa foi achada por eliminação, copiando pedaços do arquivo para uma pasta sem exceção: era o endereço de exemplo `exemplo.com` na regra de normalização de links. Ele foi trocado por `exemplo.example`, sufixo reservado para exemplos (RFC 2606). O comportamento da skill não muda, nenhuma outra linha do texto mudou, e as regras de segurança (só leitura, ordem achada no conteúdo é sinal de alerta, nada é instalado nem executado) seguem as mesmas. A prova foi feita só com o Kaspersky desta máquina: não se afirma que outros antivírus aceitam o texto.
+- **Teste novo** garante que o texto da skill não volta a trazer `exemplo.com`.
+
 ## [1.14.0] - 2026-12-22
 
 **Três técnicas opcionais para quem executa uma OS, com crédito ao autor.** São só texto de skill: o texto de cada uma só é lido quando a skill é acionada, nada é injetado na sessão por hook, nenhum hook mudou e o pacote de origem não é instalado.

@@ -3583,7 +3583,7 @@ function dimensoesDoPng(arquivo) {
   return { assinatura, largura: b.readUInt32BE(16), altura: b.readUInt32BE(20), bytes: b.length };
 }
 for (const [rotulo, raiz, versao, nomeDeExibicao, versoes] of [
-  ['intoca', PACOTE, '1.14.0', 'InToca Sede', ['0.1.0', '0.2.0', '0.3.0', '0.3.1', '0.4.0', '0.5.0', '0.5.1', '0.6.0', '0.7.0', '0.8.0', '0.8.1', '0.9.0', '0.9.1', '0.9.2', '0.9.3', '0.9.4', '0.10.0', '1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.1.0', '1.2.0', '1.2.1', '1.2.2', '1.2.3', '1.2.4', '1.2.5', '1.2.6', '1.2.7', '1.2.8', '1.2.9', '1.3.0', '1.3.1', '1.4.0', '1.5.0', '1.5.1', '1.6.0', '1.7.0', '1.8.0', '1.8.1', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0']],
+  ['intoca', PACOTE, '1.14.1', 'InToca Sede', ['0.1.0', '0.2.0', '0.3.0', '0.3.1', '0.4.0', '0.5.0', '0.5.1', '0.6.0', '0.7.0', '0.8.0', '0.8.1', '0.9.0', '0.9.1', '0.9.2', '0.9.3', '0.9.4', '0.10.0', '1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.1.0', '1.2.0', '1.2.1', '1.2.2', '1.2.3', '1.2.4', '1.2.5', '1.2.6', '1.2.7', '1.2.8', '1.2.9', '1.3.0', '1.3.1', '1.4.0', '1.5.0', '1.5.1', '1.6.0', '1.7.0', '1.8.0', '1.8.1', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.14.1']],
   // O `intoca-sala` anda por conta própria: sem número fixo aqui, a versão sai do `plugin.json` e as versões, do `CHANGELOG.md` do pacote.
   ['intoca-sala', PACOTE_SALA, null, 'InToca Sala', null],
 ]) {
@@ -4065,6 +4065,18 @@ caso('pacote', 'PLG-69: na skill `conferir`, a frase de que dado da sede só é 
     ['tirar o rótulo', 's', '**Regra de texto (o modelo pode errar):** dado da sede', 'Dado da sede'],
   ]);
 });
+// O antivírus acusou o texto da skill por esse endereço em 2026-12-23; use `exemplo.example` (sufixo reservado para exemplos).
+caso('pacote', 'conferir (1.14.1): o texto da skill não contém o endereço de exemplo `exemplo.com` que o antivírus acusou, e o exemplo da normalização segue lá com `exemplo.example`; com mutação', () => {
+  const verifica = ({ s }) => {
+    const p = [];
+    if (s.includes('exemplo.com')) p.push('a skill traz exemplo.com');
+    if (!s.includes('https://exemplo.example/artigo/?id=7&fbclid=x&utm_medium=y')) p.push('a skill sem o exemplo de normalização com exemplo.example');
+    return p;
+  };
+  return comMutacoesDeTexto({ s: lerPacote(CONF_SKILL) }, verifica, [
+    ['devolver exemplo.com à linha da normalização', 's', 'https://exemplo.example/artigo?id=7', 'https://exemplo.com/artigo?id=7'],
+  ]);
+});
 caso('pacote', 'conferir: o assistente e o trecho da skill que o chat repassa a ele só citam a sede negando antes do nome; a pergunta vai sem nome e o watch-video só gera arquivos', () => {
   const problemas = [];
   const trecho = confTrechoRepassado();
@@ -4487,7 +4499,7 @@ caso('pacote', 'conferir (1.6.0): os exemplos de endereço normalizado da skill 
   const r = comMutacoesDeTexto({ skill }, problemasDoEnderecoNormalizado, [
     ['manter o parâmetro de rastreio na saída', 'skill', '→ `https://www.instagram.com/reel/AbC123`', '→ `https://www.instagram.com/reel/AbC123?igsh=exemplo`'],
     ['manter a barra final na saída', 'skill', '→ `https://github.com/dono/projeto`', '→ `https://github.com/dono/projeto/`'],
-    ['tirar o exemplo do fbclid', 'skill', /^- `https:\/\/exemplo\.com\/artigo\/\?id=7&fbclid=x&utm_medium=y` → `[^`]+`\n/m, ''],
+    ['tirar o exemplo do fbclid', 'skill', /^- `https:\/\/exemplo\.example\/artigo\/\?id=7&fbclid=x&utm_medium=y` → `[^`]+`\n/m, ''],
     ['tirar o exemplo do si', 'skill', /^- `https:\/\/youtu\.be\/AbC123\?si=exemplo&t=30` → `[^`]+`\n/m, ''],
     ['apagar a maiúscula do host da entrada', 'skill', 'HTTPS://WWW.Instagram.COM/reel', 'https://www.instagram.com/reel'],
   ]);
@@ -4820,7 +4832,7 @@ function problemasDaHigieneDaInstalacao({ log, readme, conferente, doc, skill, a
 caso('pacote', 'conferir (1.8.0): CHANGELOG 1.8.0, README, skill do Conferente e doc: honestos, sem ID de OS, sem caminho de máquina, sem projeto de terceiro nem scanner, sem promessa de "seguro", o plugin details como passo da pessoa; com mutação', () => {
   const textos = { log: lerPacote('CHANGELOG.md'), readme: lerPacote('README.md'), conferente: lerPacote(CONFERENTE_SKILL), doc: lerPacote(CONF_DOC), skill: lerPacote(CONF_SKILL), agente: lerPacote(CONF_AGENTE) };
   const versao = JSON.parse(lerPacote('.claude-plugin/plugin.json')).version;
-  if (versao !== '1.14.0') return { ok: false, detalhe: `plugin.json ${versao}` };
+  if (versao !== '1.14.1') return { ok: false, detalhe: `plugin.json ${versao}` };
   return comMutacoesDeTexto(textos, problemasDaHigieneDaInstalacao, [
     ['citar a OS na entrada', 'log', '## [1.8.0] - 2026-11-23', '## [1.8.0] - 2026-11-23\n\nOS PLG-55.'],
     ['CHANGELOG: tirar que é regra de texto', 'log', 'Tudo o que é conselho ou regra para o modelo abaixo é **regra de texto**: o teste confere as palavras, nunca que o modelo obedece nem que lê os arquivos certos.', ''],
@@ -5596,7 +5608,7 @@ function problemasDoPush181(textos) {
 }
 caso('pacote', 'push (1.8.1): nenhum texto do pacote diz que o push passa sem pergunta; README e docs/permissoes.md dizem que o app pode perguntar ou aprovar sozinho; as duas regras de perguntar no README e na seção fechada de docs/git-e-github.md, com docs/permissoes.md apontando para ela; CHANGELOG 1.8.1 honesto, sem ID de OS e sem caminho de máquina; com mutação', () => {
   const versao = JSON.parse(lerPacote('.claude-plugin/plugin.json')).version;
-  if (versao !== '1.14.0') return { ok: false, detalhe: `plugin.json ${versao}` };
+  if (versao !== '1.14.1') return { ok: false, detalhe: `plugin.json ${versao}` };
   return comMutacoesDeTexto(textosDoPush(), problemasDoPush181, [
     ['README: voltar a lista antiga do push', 'README.md', '`merge --no-ff <ref>`; `git worktree add`', '`merge --no-ff <ref>`; `git push origin <branch>` e `git push -u origin <branch>`; `git worktree add`'],
     ['doc: dizer que enviar ao servidor passa', 'docs/permissoes.md', /enviar ao servidor\s+não: fica com o app e as suas regras\./, 'enviar ao servidor também passa sem pergunta.'],
@@ -7217,11 +7229,11 @@ casoCom('estático: boas-vindas tem o resumo e as sete seções; git-e-github co
   const faltam = [...secoes.filter((s) => !b.includes(s)), ...temas.filter((s) => !g.includes(s))];
   return faltam.length === 0 ? true : { ok: false, detalhe: faltam.join(' | ') };
 });
-casoCom('estático: README e plugin.json trazem /intoca:comecar, o ponteiro, titulos, o script e a versão 1.14.0', () => {
+casoCom('estático: README e plugin.json trazem /intoca:comecar, o ponteiro, titulos, o script e a versão 1.14.1', () => {
   const r = lerPacote('README.md');
   const p = JSON.parse(lerPacote('.claude-plugin/plugin.json'));
   const faltam = ['/intoca:comecar', '.intoca/sede', 'titulos', 'criar-sede.mjs', 'INTOCA_HOME'].filter((t) => !r.includes(t));
-  return faltam.length === 0 && p.version === '1.14.0' ? true : { ok: false, detalhe: `faltam no README: ${faltam.join(', ')}; versão ${p.version}` };
+  return faltam.length === 0 && p.version === '1.14.1' ? true : { ok: false, detalhe: `faltam no README: ${faltam.join(', ')}; versão ${p.version}` };
 });
 casoCom('estático: o script não grava fora do que o regimento permite (sem rm nem cópia; o único rename é o do mover; escrita só com wx)', () => {
   const t = lerPacote('scripts/criar-sede.mjs').replace('renameSync, realpathSync } from', 'realpathSync } from').replace('renomear: renameSync', 'renomear: null');
@@ -9393,9 +9405,9 @@ casoSala('estático: sem rede própria, git nunca pergunta usuário (o clone é 
   return rede.length === 0 && t.includes("GIT_TERMINAL_PROMPT: '0'") && segredo.length === 0
     ? true : { ok: false, detalhe: `rede=${rede.join()} segredo=${segredo.join()}` };
 });
-casoSala('estático: plugin.json na 1.14.0 e o README e o CHANGELOG do pacote trazem a versão', () => {
+casoSala('estático: plugin.json na 1.14.1 e o README e o CHANGELOG do pacote trazem a versão', () => {
   const p = JSON.parse(lerPacote('.claude-plugin/plugin.json'));
-  return p.version === '1.14.0' && lerPacote('README.md').includes('versão 1.14.0') && lerPacote('CHANGELOG.md').includes('## [1.14.0] - ') ? true : { ok: false, detalhe: `versão ${p.version}` };
+  return p.version === '1.14.1' && lerPacote('README.md').includes('versão 1.14.1') && lerPacote('CHANGELOG.md').includes('## [1.14.1] - ') ? true : { ok: false, detalhe: `versão ${p.version}` };
 });
 casoSala('estático: o CHANGELOG existe e nenhum arquivo novo cita caminho de máquina', () => {
   const novos = ['scripts/instalar-sala.mjs', 'docs/boas-vindas.md', 'skills/comecar/SKILL.md', 'CHANGELOG.md', 'LICENSE'];
@@ -11245,9 +11257,9 @@ casoCons('comecar: a pergunta do consultor existe, entre o rigor e o primeiro pr
   const faltam = frases.filter((f) => !plano(t).includes(f));
   return crescente && faltam.length === 0 ? true : { ok: false, detalhe: `ordem=${ordem.join(',')} faltam=${faltam.join(' | ')}` };
 });
-casoCons('versão 1.14.0 no plugin.json, no README e no CHANGELOG', () => {
+casoCons('versão 1.14.1 no plugin.json, no README e no CHANGELOG', () => {
   const p = JSON.parse(lerPacote('.claude-plugin/plugin.json'));
-  return p.version === '1.14.0' && lerPacote('README.md').includes('versão 1.14.0') && lerPacote('CHANGELOG.md').includes('## [1.14.0] - ')
+  return p.version === '1.14.1' && lerPacote('README.md').includes('versão 1.14.1') && lerPacote('CHANGELOG.md').includes('## [1.14.1] - ')
     ? true : { ok: false, detalhe: `versão ${p.version}` };
 });
 casoCons('assistente vigia: só ferramentas de leitura, modelo sonnet, não lê valor de .env e manda vigilância contínua para Rotina', () => {
@@ -15223,13 +15235,13 @@ casoAmb('1.7.0 (textos): o doc, a skill, o README e o CHANGELOG 1.7.0 dizem o ho
   return problemas.length === 0 ? true : { ok: false, detalhe: problemas.join(' | ') };
 });
 
-casoAmb('pacote: versão 1.14.0 no plugin.json, no título do README e no CHANGELOG, com o /intoca:ambiente descrito, os seguimentos numerados sem troca e as entradas 1.2.6 (base64, espaço, `＠`, `//`), 1.2.5 (traço único, `//`, vazio, limite) e 1.2.4 (--, não-texto, nomes, limite)', () => {
+casoAmb('pacote: versão 1.14.1 no plugin.json, no título do README e no CHANGELOG, com o /intoca:ambiente descrito, os seguimentos numerados sem troca e as entradas 1.2.6 (base64, espaço, `＠`, `//`), 1.2.5 (traço único, `//`, vazio, limite) e 1.2.4 (--, não-texto, nomes, limite)', () => {
   const p = JSON.parse(lerPacote('.claude-plugin/plugin.json'));
   const readme = lerPacote('README.md');
   const log = lerPacote('CHANGELOG.md');
   const problemas = [];
-  if (p.version !== '1.14.0') problemas.push(`plugin.json ${p.version}`);
-  if (!readme.startsWith('# InToca Sede (plugin `intoca`, versão 1.14.0)')) problemas.push('título do README');
+  if (p.version !== '1.14.1') problemas.push(`plugin.json ${p.version}`);
+  if (!readme.startsWith('# InToca Sede (plugin `intoca`, versão 1.14.1)')) problemas.push('título do README');
   const e128 = log.slice(log.indexOf('## [1.2.8]'), log.indexOf('## [1.2.7]'));
   if (!log.includes('## [1.2.8] - 2026-11-19')) problemas.push('CHANGELOG sem a entrada 1.2.8');
   for (const x of ['carregam dados', 'caracteres de tag', 'falso positivo', '6 dígitos por parte', '`pkg@1.2.3-10.0.0.1`', '1.2.3-10.0.0.1', '`@escopo/pacote@experimental`', 'tempo', 'diferencial', 'poucos segundos']) if (!e128.includes(x)) problemas.push(`a entrada 1.2.8 não diz "${x}"`);
@@ -15376,12 +15388,12 @@ casoPal('pacote: memorando, README de autorizações e modelos de projeto do pac
   if (!lerSedePartida('README.md').includes('`palavras/`')) problemas.push('README da sede sem palavras/');
   return problemas.length === 0 ? true : { ok: false, detalhe: problemas.join('; ') };
 });
-casoPal('pacote: a versão 1.14.0 está no plugin.json e no título do README, e a entrada 1.2.3 do CHANGELOG descreve a regra 4 nova', () => {
+casoPal('pacote: a versão 1.14.1 está no plugin.json e no título do README, e a entrada 1.2.3 do CHANGELOG descreve a regra 4 nova', () => {
   const p = JSON.parse(lerPacote('.claude-plugin/plugin.json'));
   const log = lerPacote('CHANGELOG.md');
   const problemas = [];
-  if (p.version !== '1.14.0') problemas.push(`plugin.json ${p.version}`);
-  if (!lerPacote('README.md').startsWith('# InToca Sede (plugin `intoca`, versão 1.14.0)')) problemas.push('título do README');
+  if (p.version !== '1.14.1') problemas.push(`plugin.json ${p.version}`);
+  if (!lerPacote('README.md').startsWith('# InToca Sede (plugin `intoca`, versão 1.14.1)')) problemas.push('título do README');
   if (!log.includes('## [1.2.3] - 2026-11-16')) problemas.push('CHANGELOG sem a entrada 1.2.3');
   const entrada = log.slice(log.indexOf('## [1.2.3]'), log.indexOf('## [1.2.2]'));
   for (const t of ['diretoria/palavras', 'palavra.md', 'regra 4', 'Diretoria']) if (!entrada.includes(t)) problemas.push(`a entrada 1.2.3 não diz "${t}"`);

@@ -50,7 +50,7 @@ parâmetros ficam como estão). Entrada e saída:
 
 - `HTTPS://WWW.Instagram.COM/reel/AbC123/?igsh=exemplo&utm_source=ig#t` → `https://www.instagram.com/reel/AbC123`
 - `https://github.com/dono/projeto/` → `https://github.com/dono/projeto`
-- `https://exemplo.com/artigo/?id=7&fbclid=x&utm_medium=y` → `https://exemplo.com/artigo?id=7`
+- `https://exemplo.example/artigo/?id=7&fbclid=x&utm_medium=y` → `https://exemplo.example/artigo?id=7`
 - `https://youtu.be/AbC123?si=exemplo&t=30` → `https://youtu.be/AbC123?t=30`
 
 **Procure a consulta anterior pelo caminho direto, só na pasta `diretoria/decisoes/`**, com `Grep` de **texto fixo** (o `Grep`
